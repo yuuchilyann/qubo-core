@@ -62,6 +62,7 @@ try {
   const { derive } = await server.ssrLoadModule('/src/derive.ts');
   const { FUNCTION_MODULE } = await server.ssrLoadModule('/src/python/module.ts');
   const { toPythonModel } = await server.ssrLoadModule('/src/python/serialize.ts');
+  const { paperLayoutOf, toPaperLayout } = await server.ssrLoadModule('/src/paperLayout.ts');
 
   // The real module verbatim, plus a thin JSON driver.
   const driver = `${FUNCTION_MODULE}
@@ -108,13 +109,16 @@ json.dump(result, sys.stdout)
     } else {
       if (py.n !== ts.n) problems.push(`n: python=${py.n} ts=${ts.n}`);
       else {
+        // The paper's matrix is compared in the layout the paper prints it in;
+        // Python's symmetric Q is converted, the paper's numbers never are.
+        const pyAsPaper = worked ? toPaperLayout(py.Q, paperLayoutOf(qcase)) : null;
         for (let i = 0; i < ts.n; i++) {
           for (let j = 0; j < ts.n; j++) {
             if (Math.abs(py.Q[i][j] - ts.Q[i][j]) > 1e-9) {
               problems.push(`Q[${i}][${j}]: python=${py.Q[i][j]} ts=${ts.Q[i][j]}`);
             }
-            if (worked && Math.abs(py.Q[i][j] - qcase.paperQ[i][j]) > 1e-9) {
-              problems.push(`Q[${i}][${j}]: python=${py.Q[i][j]} paper=${qcase.paperQ[i][j]}`);
+            if (worked && Math.abs(pyAsPaper[i][j] - qcase.paperQ[i][j]) > 1e-9) {
+              problems.push(`Q[${i}][${j}]: python=${pyAsPaper[i][j]} paper=${qcase.paperQ[i][j]}`);
             }
           }
         }

@@ -6,7 +6,8 @@
  * `citedWorks` (the studies its paper cites for the problem). See `RefId` and
  * `Reference` in `types.ts` for what each field means.
  *
- * Facts are recorded, not recalled. Unless a `note` says otherwise, an entry
+ * Facts are recorded, not recalled. Unless a `note` says otherwise (the two
+ * Calude et al. papers, which were read directly), an entry
  * other than Glover et al. (2019) is transcribed from the bibliography of
  * Glover et al. (2019), arXiv:1811.11538v6 — the version every Glover section and
  * page number in this library refers to. A field that source does not give is
@@ -208,6 +209,40 @@ export const REFERENCES: Reference[] = [
     venue: 'White paper, September 2019',
     peerReviewed: false,
     note: 'Not public. Listed only because `portfolio` records that its formulation could NOT be compared with the authors’ own; no case is traced to it.',
+  },
+  {
+    id: 'calude2017',
+    authors: ['Cristian S. Calude', 'Michael J. Dinneen', 'Richard Hua'],
+    label: 'Calude et al. (2017)',
+    creditAuthors: 'Calude, Dinneen & Hua',
+    year: 2017,
+    title: 'QUBO formulations for the graph isomorphism problem and related problems',
+    venue: 'Theoretical Computer Science 701 (2017) 54–69',
+    doi: '10.1016/j.tcs.2017.04.016',
+    url: 'https://www.cs.auckland.ac.nz/~cristian/crispapers/QUBOGraphIso.pdf',
+    licence:
+      '© 2017 Elsevier B.V., all rights reserved (as printed on the article). Cited and re-derived here; no text is copied.',
+    peerReviewed: true,
+    edition:
+      'The corrected proof posted at `url` (printed 14 June 2017), 16 pages numbered 1–16. Section and page numbers in this library are those of that PDF; the journal issue paginates the article 54–69.',
+    note: 'Not from the Glover et al. bibliography. Authors, title, DOI and the 2017 date are printed on the article itself; volume and journal pages are from the Crossref record of the DOI. Peer review: the article prints its received, revised and accepted dates and thanks anonymous referees.',
+  },
+  {
+    id: 'calude2020',
+    authors: ['Cristian S. Calude', 'Michael J. Dinneen', 'Richard Hua'],
+    label: 'Calude et al. (2020)',
+    creditAuthors: 'Calude, Dinneen & Hua',
+    year: 2020,
+    title: 'Quantum solutions for densest k-subgraph problems',
+    venue: 'Journal of Membrane Computing 2 (2020) 26–41',
+    doi: '10.1007/s41965-019-00030-1',
+    url: 'https://doi.org/10.1007/s41965-019-00030-1',
+    licence:
+      '© Springer Nature Singapore Pte Ltd. 2020 (as printed on the article). Cited and re-derived here; no text is copied.',
+    peerReviewed: true,
+    edition:
+      'The publisher PDF of the article, 16 pages that carry no page numbers. Page numbers in this library count from its first page (1–16); the journal issue paginates the article 26–41.',
+    note: 'Not from the Glover et al. bibliography. Authors, title, DOI, the 2020 copyright line and the received and accepted dates are printed on the article; volume, issue pages and the year of the issue are from the Crossref record of the DOI. The article is labelled a regular paper.',
   },
 ];
 

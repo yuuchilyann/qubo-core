@@ -93,12 +93,12 @@ if (result.ok) checkEmbedding(source, target, result.chains); // { ok, problems 
 每次呼叫有工作量上限 `budget`，單位是「最短路徑搜尋掃過的 qubit 數」，預設
 `DEFAULT_EMBED_BUDGET = 4e6`；`findPegasusEmbedding` 對所有嘗試的大小另有總上限
 `DEFAULT_PEGASUS_BUDGET = 1e7`。用工作量而不用時間，是為了**同一個 QUBO 在快的機器和慢的
-機器上得到同一張圖**。目錄裡最重的案例約用 3.1M，預算不會改變任何案例的結果；
+機器上得到同一張圖**。目錄裡最重的案例（`graph-isomorphism-c4`）約用 3.4M，預算不會改變任何案例的結果；
 找不到的情況則在每個大小約 2～3 秒（Node）內放棄，不會跑上一分鐘。
 
 ## 實測
 
-### 目錄的 31 個案例
+### 目錄的 35 個案例
 
 `npm run verify:embed`，預設輸入與預設 P，取第一個成功的 P(m)。全部通過 `checkEmbedding`。
 「mm」欄是 `npm run compare:minorminer` 的結果：minorminer 在**同一個**片段上取 5 個 seed 的最好值。
@@ -116,6 +116,10 @@ if (result.ok) checkEmbedding(source, target, result.chains); // { ok, problems 
 | §5.3 | general-01 | 10 | 39 | 0.87 | P(2) | 16／15 | 2／2 |
 | §5.4 | qap | 9 | 36 | 1.00 | P(2) | 14／14 | 2／2 |
 | §5.5 | quadratic-knapsack | 6 | 15 | 1.00 | P(2) | 8／8 | 2／2 |
+| §3.2.2 | graph-isomorphism-p3 | 9 | 22 | 0.61 | P(2) | 11／11 | 2／2 |
+| §3.2.3 | graph-isomorphism-c4 | 16 | 64 | 0.53 | P(3) | 30／28 | 3／2 |
+| §3.1 | densest-k-subgraph | 10 | 45 | 1.00 | P(2) | 16／16 | 2／2 |
+| §5.1 | densest-k-subgraph-fixed-subset | 6 | 15 | 1.00 | P(2) | 8／8 | 2／2 |
 | §1 | max-independent-set | 5 | 6 | 0.60 | P(2) | 5／5 | 1／1 |
 | §1 | max-clique | 5 | 4 | 0.40 | P(2) | 5／5 | 1／1 |
 | §1 | max-diversity | 8 | 28 | 1.00 | P(2) | 12／12 | 2／2 |
@@ -137,7 +141,8 @@ if (result.ok) checkEmbedding(source, target, result.chains); // { ok, problems 
 | §6 | travelling-salesman | 9 | 30 | 0.83 | P(2) | 13／12 | 2／2 |
 | §6 | traffic-flow | 9 | 18 | 0.50 | P(2) | 11／10 | 2／2 |
 
-最長 chain 與 minorminer 相同的有 29 個；總 qubit 最多多 5 顆。
+`graph-isomorphism-*` 的 § 指 Calude 等（2017），`densest-k-subgraph*` 的 § 指 Calude 等（2020），其餘指 Glover 等。
+最長 chain 與 minorminer 相同的有 32 個；總 qubit 最多多 5 顆。
 
 ### 全連通圖 Kₙ：容量上限
 
@@ -171,7 +176,7 @@ if (result.ok) checkEmbedding(source, target, result.chains); // { ok, problems 
 2. **檢查器自我測試**：餵給 `checkEmbedding` 各種刻意弄壞的嵌入（空 chain、共用 qubit、
    不存在的 qubit、不相連的 chain、缺 coupler、chain 數量不對），每一種都必須被擋下；
    兩種合法的必須通過。沒有這一段，一個永遠回答「合法」的檢查器也會讓下面全部通過。
-3. **目錄**：31 個案例全部嵌入成功，且通過檢查器。
+3. **目錄**：35 個案例全部嵌入成功，且通過檢查器。
 
 `npm run compare:minorminer`（**不在** `verify:all` 裡，需要 `pip install minorminer dwave-networkx`）
 印出上面那張對照表。它只供參考，不算通過或失敗：minorminer 帶隨機性，也比本庫成熟，

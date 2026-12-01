@@ -28,6 +28,12 @@ import {
   travellingSalesman,
   warehouseLocation,
 } from './extended';
+import {
+  densestKSubgraph,
+  densestKSubgraphFixedSubset,
+  graphIsomorphismC4,
+  graphIsomorphismP3,
+} from './calude';
 import { helloWorld, maxCut, numberPartitioning } from './natural';
 import { max2Sat, minVertexCover, setPacking } from './knownPenalty';
 import {
@@ -40,6 +46,7 @@ import {
 
 export { TUTORIAL_GRAPH, NUMBERS } from './natural';
 export { COLORING_GRAPH } from './general';
+export { DKS_EDGES } from './calude';
 export {
   BUDGET_ROWS,
   CLUSTER_WEIGHTS,
@@ -95,12 +102,19 @@ export const ALL_CASES: QuboCase[] = [
 /**
  * Worked examples from papers OTHER than Glover et al. (2019): the paper prints
  * the instance, its Q and the answer, so the case carries a `paperQ` and is
- * diffed exactly like `ALL_CASES` (`verifyCase`). Empty for now.
+ * diffed exactly like `ALL_CASES` (`verifyCase`). A paper may print Q in
+ * another layout than Glover et al.'s; `paperQLayout` says which, and
+ * `toPaperLayout` (`paperLayout.ts`) converts a derived Q to match.
  *
  * Kept out of `ALL_CASES`, whose contract is "Glover's eleven", so a consumer
  * that walks that list is not handed a case from a paper it does not expect.
  */
-export const OTHER_WORKED_CASES: QuboCase[] = [];
+export const OTHER_WORKED_CASES: QuboCase[] = [
+  graphIsomorphismP3,
+  graphIsomorphismC4,
+  densestKSubgraph,
+  densestKSubgraphFixedSubset,
+];
 
 /** Every worked example, from any paper: everything with a `paperQ`. */
 export const WORKED_CASES: QuboCase[] = [...ALL_CASES, ...OTHER_WORKED_CASES];

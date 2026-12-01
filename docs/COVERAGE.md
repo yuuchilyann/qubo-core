@@ -5,9 +5,11 @@
 `REFERENCES`。沒有任何論文出處的案例（只能靠窮舉、精確演算法或公開題庫驗證的）**不在本庫範圍**，
 日後另開 repo 收。
 
-目前的案例全部出自第一篇來源：Glover, Kochenberger & Du，*Quantum Bridge Analytics I: A Tutorial
-on Formulating and Using QUBO Models*（4OR 2019；arXiv:1811.11538）。這份文件先列收錄判準與來源，
-再**逐篇**列出每篇論文提到過的每一個問題與技巧，標明收錄狀態；不收錄的，寫明原因與追查過的來源。
+第一篇來源是 Glover, Kochenberger & Du，*Quantum Bridge Analytics I: A Tutorial on Formulating and
+Using QUBO Models*（4OR 2019；arXiv:1811.11538），31 個案例出自它。v0.15.0 起另有兩篇
+Calude, Dinneen & Hua 的論文（2017、2020），各貢獻兩個印了 Q 的算例（`OTHER_WORKED_CASES`）。
+這份文件先列收錄判準與來源，再**逐篇**列出每篇論文提到過的每一個問題與技巧，標明收錄狀態；
+不收錄的，寫明原因與追查過的來源。
 下文說「論文」而沒有指名時，指的是該節標題那一篇。
 
 各案例的資料、勾稽狀態與實例設計見 [`CASE_CATALOG.md`](CASE_CATALOG.md)。
@@ -65,9 +67,15 @@ on Formulating and Using QUBO Models*（4OR 2019；arXiv:1811.11538）。這份�
 | `elsokkary2017` | Elsokkary 等（2017），HPEC 2017 | 未確認 | 引用：`portfolio` |
 | `kalra2018` | Kalra 等（2018），課程專題報告 | 否 | 引用：`portfolio` |
 | `kochenbergerMa2019` | Kochenberger & Ma（2019），白皮書（**未公開**） | 否 | 寫法（未能對照）：`portfolio`。不是任何案例的出處 |
+| `calude2017` | Calude, Dinneen & Hua（2017），Theoretical Computer Science 701，pp. 54–69；doi:10.1016/j.tcs.2017.04.016 | 是 | 2 個算例的出處：`graph-isomorphism-p3`、`graph-isomorphism-c4`；頁碼依作者網站的 16 頁校正稿 |
+| `calude2020` | Calude, Dinneen & Hua（2020），Journal of Membrane Computing 2，pp. 26–41；doi:10.1007/s41965-019-00030-1 | 是 | 2 個算例的出處：`densest-k-subgraph`、`densest-k-subgraph-fixed-subset`；頁碼從出版社 PDF 第一頁起算（1–16） |
 
 「未確認」是 `peerReviewed: null`：只有書目，沒有查證是否經同儕審查。研討會論文集與 arXiv 預印本
 在查證前都這樣標。
+
+兩篇 Calude 等的論文不在 Glover 等的參考文獻裡，書目是直接讀論文本身取得的：作者、題名、DOI、
+年份與收稿／接受日期印在論文上，卷號與期刊頁碼取自該 DOI 的 Crossref 紀錄。兩篇都是 © 出版社
+（Elsevier、Springer Nature），本庫只引用與重新推導，不複製原文。
 
 註：Glover 等 p.32 寫「Negre et al. (2018, 2019)」，但參考文獻裡沒有 Negre 為第一作者的 2018 年條目；
 本庫把 Negre 為第二作者的 Mniszewski 等（2018）當成所指的那一篇。
@@ -259,6 +267,93 @@ on Formulating and Using QUBO Models*（4OR 2019；arXiv:1811.11538）。這份�
 另外查過：原作者沒有公開的 GitHub。網路上有第三方實作
 （[hvidberrrg/d-wave](https://github.com/hvidberrrg/d-wave)），涵蓋的論文算例本庫都已逐格勾稽，
 它的最大獨立集用的是另一張圖，無法交叉比對。
+
+---
+
+## Calude, Dinneen & Hua（2017） — `calude2017`
+
+Graph Isomorphism 與兩個相關問題（Subgraph Isomorphism、Induced Subgraph Isomorphism）的 QUBO 寫法，
+並比較各寫法在 D-Wave 上的嵌入。§3.2.2、§3.2.3 有算例，各印了一張 Q（Table 1、Table 2）。
+頁碼依作者網站上的校正稿（16 頁，印的頁碼 1–16；期刊版是 pp. 54–69），與 `REFERENCES` 的 `edition` 一致。
+本節以下各表的「論文」都指這一篇。
+
+| § | 頁 | 問題 | 狀態 | id／原因 |
+|---|---|---|---|---|
+| 3.1 | p.3 | Graph Isomorphism，經 IP 轉 QUBO（Theorem 1） | **不收錄** | 規模：Table 4 列 C₄ 就要 4,056 個邏輯 qubit；約束的細節只在技術報告（文中 [7]），論文本身沒有 |
+| 3.2、3.2.2 | pp.3–6 | Graph Isomorphism，直接寫法（式 2–5），P₃ 算例（Table 1） | 算例（`OTHER_WORKED_CASES`） | `graph-isomorphism-p3` |
+| 3.2.3 | pp.6–7 | 同上，C₄ 對 C₄ 算例（Table 2） | 算例（`OTHER_WORKED_CASES`） | `graph-isomorphism-c4` |
+| 3.3、3.3.1 | pp.7–8 | Graph Isomorphism，經乘積圖化為 Max Clique（Theorem 5、6），P₃ 的 Table 3 | **不收錄** | 配方與 `max-clique` 相同（對角 −1、非邊 +2，即 `transform2` 在 P = 2、正負號相反）；不是新的建模配方 |
+| 4 | pp.8–11 | 兩種寫法在 Chimera 上的嵌入實驗（Table 4–6） | 不適用 | 實驗，不是問題 |
+| 5、5.1 | pp.11–13 | Subgraph Isomorphism，直接寫法，含 slack `y`（式 8–10） | **不收錄（尚未）** | 論文沒有算例、沒有印 Q；日後以延伸案例收錄 |
+| 5.2 | p.13 | Subgraph Isomorphism，無 slack 寫法（式 13–15，權重 a > 1、b「夠大」） | **不收錄** | 最小值不為 0，結果要另行後處理；b 的條件只在碩士論文（文中 [11]）證明，論文本身沒有 |
+| 5.3 | p.14 | Subgraph Isomorphism，經乘積圖化為 Max Clique（Theorem 12） | **不收錄** | 同 §3.3：配方就是 `max-clique`；沒有算例 |
+| 6、6.1 | pp.14–15 | Induced Subgraph Isomorphism，直接寫法（式 16–19） | **不收錄（尚未）** | 論文沒有算例、沒有印 Q；日後與 §5.1 成對以延伸案例收錄 |
+| 6.2、6.2.1 | p.15 | Induced Subgraph Isomorphism，經 Max Clique；P₃ 對 C₃ 的例子（Fig. 2） | **不收錄** | 配方就是 `max-clique`；例子沒有印 Q，而且是「不成立」的實例（最大團 2 < 3），`verifyExtended` 只收有解的實例 |
+
+**2 項收錄，8 項不收錄（其中 1 項不適用、2 項待日後收錄）。**
+
+### 印 Q 的慣例
+
+- **上三角。**論文 §2 式 1 把 QUBO 定義成上三角矩陣、對 `i ≤ j` 求和；§3.2.2（p.6）說明 `xᵢxⱼ` 的係數
+  整個放在上三角那一格。對角線下方**空白**。Glover 等印的是對稱全矩陣（係數對半分到兩格），所以
+  兩張表都照印的樣子存成 `paperQLayout: 'upperTriangular'`，空白存 0；比對時把 `derive()` 的對稱 Q
+  換成上三角，不改論文的數字。
+- **常數不放進 Q。**§3.2.1（p.5）說常數項直接捨去。Table 1 的常數論文有寫（p.6：「removed a constant value
+  of 6」）；Table 2 的常數**沒有寫**，本庫由式 3 算出 8（8 條 one-hot 列各 1），標
+  `paperConstantSource: 'formula'`。
+- **變數編號。**`x_{i,i'}` 的索引 `d = n·i + i' + 1`（1 起算；本庫 0 起算為 `n·i + i'`）。
+- **權重。**H 與 Σ P 的權重都是 1，不是參數。本庫的 P 滑桿是自加的；實測任何 P > 0 都正確（見
+  [`CASE_CATALOG.md`](CASE_CATALOG.md)），P = 0 時全 0 等不可行解與同構打平。
+
+### 與論文的對照
+
+兩張表都由 `derive()` 逐格重現，論文列出的最佳解（P₃ 兩組、C₄ 八組）恰好就是 QUBO 的全部最佳解，
+也是不經 QUBO 窮舉原始模型的全部最佳解。**本庫用到的部分沒有發現錯誤。**
+
+只有一點要注意：Theorem 4（p.5）只證明「F = 0 ⇔ 同構」，沒有說不同構時最小值是多少。
+所以兩個案例都用**同構**的圖，最佳值就是 0（`xᵀQx` = −常數）。
+
+## Calude, Dinneen & Hua（2020） — `calude2020`
+
+Densest k-subgraph（含邊權重版）的 QUBO 與 0-1 IP 寫法，以及指定子集的變形，並在 D-Wave 2X 上實驗。
+§3.1 與 §5.1 有算例，各印了一張 Q（Table 1、Table 2）。出版社 PDF 沒有印頁碼；頁碼從它的第一頁起算
+（1–16；期刊版是 pp. 26–41），與 `REFERENCES` 的 `edition` 一致。本節以下各表的「論文」都指這一篇。
+
+| § | 頁 | 問題 | 狀態 | id／原因 |
+|---|---|---|---|---|
+| 3 | pp.2–3 | 邊權重 densest k-subgraph，QUBO（式 1、Theorem 1：α = n 足夠） | 算例（權重全為 1 的實例，見下一列） | `densest-k-subgraph` |
+| 3、3.1 | pp.3–4 | Densest k-subgraph（Corollary 1，權重為常數），Fig. 1 的二部圖、k = 5（Table 1） | 算例（`OTHER_WORKED_CASES`） | `densest-k-subgraph` |
+| 4 | pp.3–4 | 0-1 整數規劃寫法（式 2–6，n + m 個變數） | **不收錄** | 論文把它當成給古典 IP 求解器（GLPK）的模型，沒有轉成 QUBO、沒有算例；問題本身已由 §3 涵蓋，自行轉成 QUBO 是本庫的寫法，不是論文的 |
+| 5、5.1 | pp.4–5 | 指定子集的邊權重 densest k-subgraph（式 7、Theorem 3），S = {0, 1, 2, 3}（Table 2） | 算例（`OTHER_WORKED_CASES`） | `densest-k-subgraph-fixed-subset` |
+| 6 | pp.5–10 | D-Wave 2X 實驗：20 個 30 點的隨機二部圖 | **不收錄** | 實驗，不是新寫法；30 個變數超過窮舉上限 24，權重是隨機產生的 |
+| 7 | p.10 | Distance-restricted densest k-subgraph | **不收錄** | 論文只點名，並說還沒有可行的 QUBO 或 IP 寫法 |
+
+**2 項收錄，3 項不收錄（§3 的兩列是同一個案例）。**
+
+### 印 Q 的慣例
+
+- **上三角，對角線下方印 0。**§1 定義 QUBO 為上三角矩陣；附錄 2 的程式把下三角折到上三角再印出。
+  兩張表照印的樣子存成 `paperQLayout: 'upperTriangular'`。
+- **常數兩張表都沒印。**Table 1 省略 `αk² = 250`，Table 2 省略 `α(k − c)² = 10`，正文也沒有給這兩個數字。
+  本庫由式 1、式 7 算出，標 `paperConstantSource: 'formula'`。
+- **α。**論文取 `α = n = 10`（Theorem 1 證明的充分界）。§5.1 也用 10（圖的點數），不是 QUBO 的 6 個變數；
+  Table 2 的對角線（−10 減去連到 S 的邊數）印證這一點。實測門檻遠低於 10（見 [`CASE_CATALOG.md`](CASE_CATALOG.md)）。
+- **最小化。**式 1 最小化 `α(Σx − k)² − ΣWxᵢxⱼ`，所以原始模型的目標是「負的邊權重和」，`yOriginal` 是負數
+  （−6 表示保留 6 條邊）。
+
+### 與論文的對照
+
+兩張表都由 `derive()` 逐格重現；Table 1 的唯一最佳解、Table 2 的兩組最佳解，恰好是 QUBO 與原始模型的
+全部最佳解。本庫用到的部分有三處筆誤或不一致：
+
+| 位置 | 論文寫的 | 應為 | 依據 |
+|---|---|---|---|
+| §3，式 1 之後（p.2） | 解碼 `V′ = {vᵢ \| xᵢ = 1, 0 ≤ i < n − 1}` | `0 ≤ i ≤ n − 1` | 同一段的 `D(x)` 寫 `0 ≤ i ≤ n − 1`；照前者會漏掉 `v_{n−1}`，而 §3.1 的唯一最佳解正好含頂點 9 |
+| §3.1 Table 1（p.4）對 Theorem 1（p.2） | 表中省略常數 `αk² = 250`；Theorem 1 說子圖的邊權重和「恰為 −x*」 | x* 必須是**含**常數的 F 值 | 照印出的 Q，最佳值是 −256，邊數是 6 = −(−256 + 250)。§5.1 的 Table 2 與 Theorem 3 同理（常數 10） |
+| §5.1（p.5） | `x₂* = [0, 0, −0, 1, −0, 0]` | `[0, 0, 0, 1, 0, 0]` | 排版殘留的負號；正文說它對應「選頂點 7」 |
+
+另外，Theorem 1 的證明寫「since c ≤ n and b > 1」，但 `b = c − k` 可以是 1；b = 1 時 α = n 仍然足夠，
+結論不受影響。
 
 ---
 

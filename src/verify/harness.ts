@@ -6,14 +6,20 @@
  * `OTHER_WORKED_CASES` — it asserts that the GENERAL derivation engine
  * reproduces what that paper printed:
  *
- *   1. `derive(case).Q` equals `case.paperQ` cell for cell
- *   2. the additive constant equals `case.paperConstant`
+ *   0. where the paper prints Q in another layout than the symmetric one
+ *      (`paperQLayout`), the stored `paperQ` has that layout's shape
+ *   1. `derive(case).Q`, rewritten in the paper's layout, equals `case.paperQ`
+ *      cell for cell
+ *   2. the additive constant equals `case.paperConstant` (printed by the
+ *      paper, or evaluated from its formula: `paperConstantSource`)
  *   3. exhaustive search finds `case.paperSolution.yQubo`
  *   4. the paper's own reported assignment attains that value
  *   5. `yOriginal = yQubo + constant` holds
  *   6. the paper's assignment satisfies every ORIGINAL constraint
  *   7. exhaustive search of the ORIGINAL model, without any QUBO, finds the
  *      paper's original objective value
+ *   8. where the paper lists every optimum (`paperOptima`), the QUBO optima and
+ *      the constrained optima are each exactly that set
  *
  * A match proves the recipe, not the transcription: the same `derive()` runs for
  * every worked case, so it cannot be right for that many different reasons.
@@ -29,6 +35,7 @@ import { ALL_CASES, CATALOG, EXTENDED_CASES, OTHER_WORKED_CASES } from '../cases
 import { solveConstrained } from '../constrained';
 import { derive, checkFeasibility } from '../derive';
 import { diffMatrices, evaluate } from '../qubo';
+import { layoutViolations, paperLayoutOf, toPaperLayout } from '../paperLayout';
 import { bruteForce } from '../samplers/bruteForce';
 import { REFERENCES } from '../references';
 import { tabuSearch } from '../samplers/tabu';
@@ -56,11 +63,25 @@ export type CaseReport = {
 export function verifyCase(qcase: QuboCase): CaseReport {
   const checks: CheckResult[] = [];
   const { model } = derive(qcase);
+  const layout = paperLayoutOf(qcase);
 
-  // 1 — Q matrix
-  const dim = diffMatrices(model.Q, qcase.paperQ);
+  // 0 — the stored matrix has the shape its declared layout implies, so it
+  // cannot have been retyped into another layout without saying so.
+  if (layout !== 'symmetric') {
+    const bad = layoutViolations(qcase.paperQ, layout);
+    checks.push({
+      name: `paper Q is stored ${layout}, as printed`,
+      ok: bad.length === 0,
+      detail: bad.length
+        ? bad.slice(0, 6).map((c) => `paperQ[${c.i}][${c.j}]=${c.value}`).join('; ')
+        : `${qcase.paperQ.length}×${qcase.paperQ.length}, nothing below the diagonal`,
+    });
+  }
+
+  // 1 — Q matrix, the derived one rewritten in the paper's layout
+  const dim = diffMatrices(toPaperLayout(model.Q, layout), qcase.paperQ);
   checks.push({
-    name: 'derived Q == paper Q',
+    name: layout === 'symmetric' ? 'derived Q == paper Q' : `derived Q (as ${layout}) == paper Q`,
     ok: dim.equal,
     detail: dim.equal
       ? `${model.n}×${model.n}`
@@ -71,8 +92,11 @@ export function verifyCase(qcase: QuboCase): CaseReport {
   });
 
   // 2 — additive constant
+  const formulaConstant = qcase.paperConstantSource === 'formula';
   checks.push({
-    name: 'constant == paper constant',
+    name: formulaConstant
+      ? "constant == the paper's formula (not printed)"
+      : 'constant == paper constant',
     ok: model.constant === qcase.paperConstant,
     detail: `derived=${model.constant} paper=${qcase.paperConstant}`,
   });
@@ -97,7 +121,11 @@ export function verifyCase(qcase: QuboCase): CaseReport {
   });
 
   // 5 — exhaustive search agrees the paper's answer is optimal
-  const result = bruteForce(model.Q, { sense: model.sense });
+  const listed = qcase.paperOptima;
+  const result = bruteForce(model.Q, {
+    sense: model.sense,
+    keep: Math.max(8, (listed?.length ?? 0) + 1),
+  });
   const found = result.best[0].energy;
   checks.push({
     name: 'exhaustive optimum == paper y',
@@ -130,6 +158,34 @@ export function verifyCase(qcase: QuboCase): CaseReport {
     ok: direct.best === qcase.paperSolution.yOriginal,
     detail: `constrained=${direct.best} paper=${qcase.paperSolution.yOriginal} (${direct.feasibleCount}/${direct.evaluated} feasible)`,
   });
+
+  // 8 — where the paper lists every optimum (or says it is unique): that list,
+  // the QUBO's optima and the constrained model's optima are the same set.
+  if (listed) {
+    const key = (x: ArrayLike<number>) => Array.from(x).join('');
+    const paperSet = new Set(listed.map(key));
+    const sameSet = (found: ArrayLike<number>[]) => {
+      const s = new Set(found.map(key));
+      return s.size === paperSet.size && [...s].every((k) => paperSet.has(k));
+    };
+    const quboOptima = result.best.filter((b) => b.energy === found).map((b) => b.x);
+    checks.push({
+      name: "QUBO optima == the paper's list of optima",
+      ok:
+        paperSet.size === listed.length &&
+        result.degeneracy === listed.length &&
+        sameSet(quboOptima) &&
+        paperSet.has(key(paperX)),
+      detail: `qubo degeneracy=${result.degeneracy}, paper lists ${listed.length}${
+        paperSet.has(key(paperX)) ? '' : "; paper's x is not in its own list"
+      }`,
+    });
+    checks.push({
+      name: "constrained optima == the paper's list of optima",
+      ok: direct.argmins.length === listed.length && sameSet(direct.argmins),
+      detail: `constrained=${direct.argmins.length}, paper lists ${listed.length}`,
+    });
+  }
 
   return {
     id: qcase.id,

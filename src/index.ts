@@ -11,6 +11,7 @@
 
 export * from './types';
 export * from './references';
+export * from './paperLayout';
 export * from './qubo';
 export * from './derive';
 export * from './constrained';

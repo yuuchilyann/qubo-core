@@ -201,7 +201,9 @@ export type RefId =
   | 'ohzeki2018'
   | 'elsokkary2017'
   | 'kalra2018'
-  | 'kochenbergerMa2019';
+  | 'kochenbergerMa2019'
+  | 'calude2017'
+  | 'calude2020';
 
 /**
  * A published source a case can be traced to.
@@ -283,6 +285,18 @@ export type FormulationSource = {
   note: string;
 };
 
+/**
+ * How a paper prints a Q matrix.
+ *
+ * - `symmetric`       — the full symmetric matrix: a term `c·xᵢxⱼ` (i ≠ j) puts
+ *                       `c/2` in both `Q[i][j]` and `Q[j][i]`. What `derive()`
+ *                       produces, and what Glover et al. (2019) print.
+ * - `upperTriangular` — `Q[i][j]` with `i < j` holds the whole coefficient `c`,
+ *                       and every cell below the diagonal is blank or 0 (stored
+ *                       as 0). The diagonal is the same in both layouts.
+ */
+export type PaperQLayout = 'symmetric' | 'upperTriangular';
+
 /** Fields every catalogued case carries, whatever its relationship to its source paper. */
 type CaseCommon = {
   id: string;
@@ -347,14 +361,39 @@ type CaseCommon = {
 export type QuboCase = CaseCommon & {
   source: 'worked';
   /**
-   * The Q matrix as printed in `ref`, in the full symmetric form `derive()`
-   * produces — used ONLY for the reconciliation diff. If a paper prints another
-   * form (upper-triangular, say), the case stores it symmetrised and its comment
-   * says so; the numbers are never adjusted to match.
+   * The Q matrix exactly as printed in `ref`, in the layout `paperQLayout`
+   * names — used ONLY for the reconciliation diff. It is never retyped into
+   * another layout and never adjusted to match: the harness converts the
+   * DERIVED Q into the paper's layout instead (`toPaperLayout`), and checks
+   * that the stored matrix has the shape that layout implies.
    */
   paperQ: number[][];
-  /** The additive constant `ref` states (0 when it drops out). */
+  /**
+   * How `ref` lays Q out. Absent means `'symmetric'`: the full symmetric form
+   * `derive()` produces, and the one Glover et al. (2019) print (their §1).
+   */
+  paperQLayout?: PaperQLayout;
+  /**
+   * The additive constant dropped from Q (0 when there is none). Normally the
+   * number `ref` states; see `paperConstantSource`.
+   */
   paperConstant: number;
+  /**
+   * Whose number `paperConstant` is: `'printed'` (the default) when `ref`
+   * states it, `'formula'` when `ref` only gives the formula it follows from
+   * and prints Q without it — e.g. a table that drops `αk²` without saying
+   * so. Either way the derived constant must equal it; the flag records only
+   * that the value was evaluated here from the paper's formula.
+   */
+  paperConstantSource?: 'printed' | 'formula';
+  /**
+   * Every optimal assignment `ref` lists, when it lists them all, or a
+   * one-element list when it states the optimum is unique. The harness then
+   * requires the set of QUBO optima, and the set of optima of the original
+   * constrained model, to be exactly this set; `paperSolution.x` must be one
+   * of them. Absent when the paper says nothing about how many optima exist.
+   */
+  paperOptima?: number[][];
   /**
    * The solution `ref` reports.
    *

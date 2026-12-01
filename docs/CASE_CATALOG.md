@@ -21,11 +21,30 @@ type QuboCase = {          // 算例：論文印了 Q 與答案
   citedWorks?: RefId[]     // 論文為這個問題引用的研究
   model: ConstrainedModel  // 目標式 + 約束 + 每條約束用哪個懲罰配方
   penalty: { paperValue, min, max, step } | null
-  paperQ: number[][]       // 只用於比對，永不參與計算
+  paperQ: number[][]       // 只用於比對，永不參與計算；照論文印的樣子存
+  paperQLayout?: 'symmetric' | 'upperTriangular' // 論文印 Q 的方式；省略 = 對稱（Glover 等）
   paperConstant: number
+  paperConstantSource?: 'printed' | 'formula'    // 常數是論文印的，或由論文的式子算出（論文沒印）
+  paperOptima?: number[][] // 論文列出的全部最佳解（或「唯一」時的那一個）
   paperSolution: { x, yQubo, yOriginal }
 }
 ```
+
+### 論文印 Q 的方式不只一種
+
+Glover 等印的是**對稱全矩陣**：`c·xᵢxⱼ` 的係數對半分到 `Q[i][j]` 與 `Q[j][i]`，和 `derive()` 的輸出相同。
+Calude 等的兩篇論文印的是**上三角**：`i < j` 那一格放整個係數，對角線下方空白或印 0。
+
+`paperQ` **一律照論文印的樣子存**，不換成另一種排法；案例用 `paperQLayout` 宣告排法，
+比對時把**推導出的** Q 換成論文的排法（`src/paperLayout.ts` 的 `toPaperLayout`），論文的數字不動。
+harness 另外檢查存下的矩陣確實是它宣告的形狀（上三角就不能有下三角的非零格），
+所以不可能不聲不響地把上三角矩陣對稱化後存進來。
+
+有些論文只給常數的式子、不印數字（例如 Table 1 省略 `αk²`）。這時 `paperConstant` 是由論文的式子
+算出的值，標 `paperConstantSource: 'formula'`，驗證輸出會註明「not printed」。
+
+論文列出全部最佳解（或說最佳解唯一）時，存在 `paperOptima`。harness 要求 QUBO 的全部最佳解、
+以及不經 QUBO 窮舉原始模型的全部最佳解，**都恰好是**這一組，不多不少。
 
 `yOriginal = yQubo + constant` 這個不變式對每個案例都成立，也被 harness 斷言；
 Glover 等本身就是成對引用這兩個值的（例如 §5.4：「Solving QUBO gives y = −982 … we get
@@ -53,7 +72,7 @@ the original objective function value of 1200 − 982 = 218」）。
 | 陣列 | 內容 | 型別 |
 |---|---|---|
 | `ALL_CASES` | **只收 Glover 等的 11 個算例**。下游消費端會逐一讀它的 `paperQ`，這個契約不變 | `QuboCase[]` |
-| `OTHER_WORKED_CASES` | 其他論文的算例：論文印了 Q 與答案，和 Glover 等的算例一樣逐格比對。目前是空的 | `QuboCase[]` |
+| `OTHER_WORKED_CASES` | 其他論文的算例：論文印了 Q 與答案，和 Glover 等的算例一樣逐格比對。目前 4 個，出自 Calude 等（2017、2020） | `QuboCase[]` |
 | `EXTENDED_CASES` | 論文只點名或引用、沒有算例的問題 | `ExtendedCase[]` |
 
 衍生的清單：`WORKED_CASES = [...ALL_CASES, ...OTHER_WORKED_CASES]`（所有帶 `paperQ` 的案例），
@@ -113,6 +132,52 @@ QUBO，直接列舉原始決策變數、丟掉不可行的、用原始目標式�
 共用程式碼，所以能抓到「推導配方在每個案例都錯得一樣」這種 diff 抓不到的錯誤。
 
 §3.1 能通過是因為該實例恰好可以完美平分：平衡式在模型裡被宣告成硬性等式。
+
+## 各案例（其他論文的算例，`OTHER_WORKED_CASES`）
+
+| 論文 | § | id | n | P（論文） | 常數 | xᵀQx | 原始 y | 最佳解數 | Q 的排法 | 用到的配方 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Calude 等（2017） | 3.2.2 | `graph-isomorphism-p3` | 9 | 1 | 6 | −6 | 0 | 2（論文列 2 組） | 上三角 | `transform1` ×6（one-hot） |
+| Calude 等（2017） | 3.2.3 | `graph-isomorphism-c4` | 16 | 1 | 8（式 3，未印） | −8 | 0 | 8（論文列 8 組） | 上三角 | `transform1` ×8（one-hot） |
+| Calude 等（2020） | 3.1 | `densest-k-subgraph` | 10 | α = 10 | 250（αk²，未印） | −256 | −6 | 1（論文說唯一） | 上三角 | `transform1` ×1（基數） |
+| Calude 等（2020） | 5.1 | `densest-k-subgraph-fixed-subset` | 6 | α = 10 | 10（α(k − c)²，未印） | −13 | −3 | 2（論文列 2 組） | 上三角 | `transform1` ×1（基數） |
+
+除了 Glover 等算例的七道檢查，這四個案例再多三道：存下的 `paperQ` 確實是上三角（下三角全 0）、
+QUBO 的全部最佳解恰為論文列出的那幾組、原始模型的全部最佳解也恰為那幾組。
+
+### P：論文的值 vs. 實際門檻
+
+| id | 論文的值與依據 | 實測門檻（精確） | 滑桿上第一個可用刻度 | P = 0 |
+|---|---|---|---|---|
+| `graph-isomorphism-p3` | 1（式 3 的權重，不是參數） | P > 0 | 0.5 | 失敗：95 組解打平於 0，含全 0 |
+| `graph-isomorphism-c4` | 1（同上） | P > 0 | 0.5 | 失敗：961 組解打平於 0 |
+| `densest-k-subgraph` | α = n = 10（Theorem 1、Corollary 1 證明的充分界） | P > 1 | 1.5 | 失敗：全選 10 點，12 條邊 |
+| `densest-k-subgraph-fixed-subset` | α = 10（同 §3.1） | P > 3 | 3.5 | 失敗：全選 6 點 |
+
+量法：P 以 1/128 為間隔（二進位可精確表示，避免浮點誤差把同值解拆開）從 0 掃到論文的值，
+每一點檢查「QUBO 最佳 + 常數 == 原始模型最佳」且「QUBO 最佳解集合 == 原始模型最佳解集合」。
+能量對 P 是線性的，所以門檻就是最後一個失敗點：
+
+- **Graph Isomorphism**：可行解的目標 ≥ 0、同構時為 0；不可行解至少被罰 P。所以任何 P > 0 都對，
+  P = 0 時約束完全不起作用。式 3 的權重 1 不是「調出來」的值，Theorem 4 的論證對任何正權重都成立。
+- **Densest k-subgraph**：在最佳解 {2, 3, 7, 8, 9} 上再加頂點 6，多一條邊 {2, 6}、罰 α。
+  α = 1 時打平（6 組最佳解，其中 5 組不可行），α > 1 就唯一。論文的 α = 10 是對**任何**權重在
+  [−1, 1] 的圖都成立的界，這個實例只需要 1 以上。
+- **指定子集**：一次加頂點 6 與 7，多 3 條邊（共 6）、罰 α；α = 3 時打平（3 組最佳解，多出的一組不可行），α > 3 才只剩兩組論文列出的解。
+
+兩篇論文的勘誤（Densest k-subgraph 的解碼範圍、被省略的常數、`−0`）見
+[`COVERAGE.md`](COVERAGE.md) 各篇的「與論文的對照」。
+
+### Graph Isomorphism — 一張表一個案例
+
+§3.2.3 的 C₄ 是**獨立的案例**，不是 P₃ 案例的第二組資料：它是另一個實例，有自己的 Q、常數與最佳解集合。
+做成案例，它就自動經過算例的每一道檢查（逐格、常數、最佳解集合、約束窮舉、Python 三方一致、
+產出的程式實際執行），不需要另開一條驗證路徑。
+
+### Densest k-subgraph — 和 `max-diversity` 同構，差在 α 有證明
+
+結構與延伸案例 `max-diversity` 相同（二次目標加一條基數等式），但這裡的權重 α 是論文**證明**過的充分界，
+而且論文印了 Q 可以逐格比對。論文最小化 `α(Σx − k)² − ΣWxᵢxⱼ`，所以原始目標是**負的**邊權重和。
 
 ## 延伸案例（論文點名或引用、但沒有算例的問題）
 
@@ -402,12 +467,17 @@ p.28 印出的目標函數與 p.29 印出的 Q 矩陣互相矛盾：
 
 1. 在 `src/cases/` 加一個 `QuboCase`（`source: 'worked'`），`ref` 指向那篇論文，
    `section` / `pages` 指向**算例所在處**；同一篇論文的案例可以放在同一個新檔
-2. 填 `model`（原始約束模型）、`paperQ`、`paperConstant`、`paperSolution`。`paperQ` 存成
-   `derive()` 的對稱全矩陣形式；論文若印上三角或其他形式，換算後存入，並在案例註解寫明怎麼換算的
+2. 先弄清楚論文印 Q 的慣例：對稱或上三角、對角線怎麼印、常數有沒有放進去（有沒有印出數字）。
+   再填 `model`（原始約束模型）、`paperQ`、`paperConstant`、`paperSolution`。`paperQ` **照論文印的樣子存**，
+   不換成另一種排法；不是對稱全矩陣時設 `paperQLayout`（目前支援 `'upperTriangular'`，空白格存 0）。
+   論文沒印常數、只給式子時，`paperConstant` 由式子算出並設 `paperConstantSource: 'formula'`。
+   論文列出全部最佳解（或說唯一）時填 `paperOptima`。新的排法要先在 `src/paperLayout.ts` 加上轉換
 3. 加進 `src/cases/index.ts` 的 `OTHER_WORKED_CASES`（不是 `ALL_CASES`）
 4. 站台端：情境字串與 `SCENARIOS` 註冊（見下方延伸案例第 8 步），出處標示依 `ref`
-5. 更新本文件的案例表與 [`COVERAGE.md`](COVERAGE.md) 該篇論文的狀態表
-6. `npm run verify:all` — 全部都要綠
+5. 量測 P 的實際門檻（見上方「P：論文的值 vs. 實際門檻」的量法），和論文的充分界並列；
+   P = 0 也通過代表約束沒有起作用，要寫明
+6. 更新本文件的案例表與 [`COVERAGE.md`](COVERAGE.md) 該篇論文的狀態表（含「印 Q 的慣例」與勘誤）
+7. `npm run verify:all` — 全部都要綠
 
 如果 `derive()` 算不出 `paperQ`，**先懷疑 `model` 宣告錯了**，不要去改 `paperQ`。
 `paperQ` 是外部真值，不是可以調整到符合的參數。論文自己前後矛盾時（例如 §5.4 QAP 的式子與 Q），

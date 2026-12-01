@@ -98,7 +98,7 @@ npm run verify:emit
 **每一個不需要 token 的 sampler 都會被實際執行**，而不是只跑 `ExactSolver`。理由是
 它們各自產生**不同的程式**：不同的 import、不同的建構式，而 `mock` 那一支還是一個
 包住另一個 sampler 的 composite。產碼器的錯誤正好會藏在這些差異裡。
-三十一個案例（十一個 Glover 等的算例＋二十個延伸案例；其他論文的算例目前為零）× 十種 tier／sampler 組合，共 310 支程式。
+三十五個案例（十一個 Glover 等的算例＋四個其他論文的算例＋二十個延伸案例）× 十種 tier／sampler 組合，共 350 支程式。
 
 富士通的兩個選項性質不同，驗證方式也不同：
 
@@ -121,12 +121,13 @@ pip install amplify
 npm run check:amplify      # 若 amplify 不在 PATH 上的 python，設 PYTHON=<直譯器路徑>
 ```
 
-它用**真的 Amplify** 執行全部 62 支 `amplify-da4` 程式（31 案例 × 2 層）：變數、多項式、約束、模型、
+它用**真的 Amplify** 執行全部 70 支 `amplify-da4` 程式（35 案例 × 2 層）：變數、多項式、約束、模型、
 `FujitsuDA4Client`（未知屬性會被拒絕）都是真的，也會跑 Amplify 自己的本機轉換 `to_unconstrained_poly()`。
 只有 `solve()` 換成在真模型的變數上窮舉、以真約束的 `is_satisfied()` 篩選。所以它仍然**不**證明富士通的服務。
 它需要安裝 Amplify，因此不在 `verify:all` 裡。
 
-最近一次結果（2026-10-06）：**Amplify 1.7.3，62／62 通過**。附帶確認：`FujitsuDA4Client` 預設就開啟
+最近一次結果（2026-10-06）：**Amplify 1.7.3，62／62 通過**（當時 31 個案例；v0.15.0 新增的 4 個案例、8 支程式
+還沒有在真的 Amplify 上跑過，`verify:emit` 的替身執行已通過）。附帶確認：`FujitsuDA4Client` 預設就開啟
 `set_penalty_binary_polynomial` 與 `set_inequalities`；產出的程式仍明寫出來，讀者才看得到提交的是什麼。
 算例比對的是案例自己的論文印出的答案。延伸案例沒有論文答案，比對的是 `solveConstrained()` 窮舉原始約束模型得到的最佳值，
 產出的程式在預期答案的註解裡也是這樣標示來源。
