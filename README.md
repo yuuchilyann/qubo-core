@@ -20,12 +20,20 @@ QUBO 推導引擎、古典求解器與 Python 產碼器。
 新增文獻中的最佳化方法沒有問題。**若要加入的是尚未公開的自有方法，先判斷是否適合公開，
 不要預設進來。**
 
+### 參考案例的範圍
+
+**收出自可公開查證論文的 QUBO 案例，不限一篇。**每個案例都記下它出自哪篇論文、哪一節、哪一頁
+（`ref`、`section`、`pages`），論文列在 `src/references.ts` 的 `REFERENCES`；QUBO 寫法照著另一篇論文時，
+另記在 `formulation`。目前的 31 個案例都出自 Glover, Kochenberger & Du（2019）；其他論文的案例依同一套
+判準收錄，論文印了 Q 與答案的，和 Glover 等的算例一樣逐格比對。判準與每篇論文的收錄狀態見
+[`docs/COVERAGE.md`](docs/COVERAGE.md)。**沒有任何論文出處的案例不收。**
+
 ## 文件
 
 | 文件 | 內容 |
 |---|---|
 | [`docs/CASE_CATALOG.md`](docs/CASE_CATALOG.md) | 參考案例集的資料與勾稽狀態；新增案例的步驟 |
-| [`docs/COVERAGE.md`](docs/COVERAGE.md) | 論文提到的每個問題的收錄狀態；不收錄的項目與原因；收錄判準 |
+| [`docs/COVERAGE.md`](docs/COVERAGE.md) | 收錄判準；來源論文表；每篇論文提到的每個問題的收錄狀態；不收錄的項目與原因 |
 | [`docs/PYTHON_EXPORT.md`](docs/PYTHON_EXPORT.md) | 兩層產碼、與 `derive.ts` 的同步義務、sampler 目錄 |
 | [`docs/EMBEDDING.md`](docs/EMBEDDING.md) | 硬體嵌入：Pegasus 拓樸、嵌入啟發式、獨立檢查器、與 minorminer 的實測對照 |
 | [`docs/DIGITAL_ANNEALER.md`](docs/DIGITAL_ANNEALER.md) | 數位退火演算法重現（平行試翻、動態偏移）、與單位元 SA 的實測對照、DA 暫存器精度、第三代以後的提交結構（目標／懲罰分離、one-hot、不等式） |
@@ -34,13 +42,15 @@ QUBO 推導引擎、古典求解器與 Python 產碼器。
 
 ```
 src/
-├─ types.ts            # ConstrainedModel / QuboModel / SampleSet — 契約
+├─ types.ts            # ConstrainedModel / QuboModel / SampleSet / Reference — 契約
+├─ references.ts       # REFERENCES：案例引用的論文（作者、題名、出處、DOI／arXiv、授權、同儕審查）
 ├─ qubo.ts             # QuboBuilder、對稱↔上三角、slack 二進位展開
 ├─ derive.ts           # 通用推導引擎（全案唯一入口）
 ├─ reduce.ts           # 子句多項式展開與 Rosenberg 高次項降階（§7 第 4 點）
 ├─ constrained.ts      # 不經 QUBO、直接窮舉原始約束模型（延伸案例的參照）
-├─ cases/              # natural / knownPenalty / general：論文 11 個算例（含對照矩陣）
-│                      # extended：論文點名或引用、沒有算例的 20 個問題；mutate：自訂輸入重建
+├─ cases/              # natural / knownPenalty / general：Glover 等的 11 個算例（含對照矩陣）
+│                      # extended：Glover 等點名或引用、沒有算例的 20 個問題；mutate：自訂輸入重建
+│                      # index：ALL_CASES、OTHER_WORKED_CASES（其他論文的算例，目前為空）、EXTENDED_CASES
 ├─ samplers/           # bruteForce（精確）、tabu、digitalAnnealer（啟發式）
 ├─ hardware/           # pegasus（移植 dwave_networkx）、problemGraph、embed（嵌入啟發式）、
 │                      # checkEmbedding（獨立檢查器）、daPrecision（DA 暫存器精度）、
@@ -69,8 +79,8 @@ npm run verify:all
 
 | 指令 | 檢查什麼 |
 |---|---|
-| `npm run verify` | **論文算例**：推導的 Q == 對照矩陣（逐格）、加性常數、窮舉最佳解 == 對照解、`yOriginal = yQubo + constant`、最佳解代回原始約束全部滿足、直接窮舉原始約束模型 == 對照解。**延伸案例**：QUBO 最佳 + 常數 == 約束窮舉最佳、每個 QUBO 最佳解都可行、簡併度一致（無 slack 時）、輔助變數等於其乘積、由論文數字推得的值（若有）。外加 tabu 回歸守衛 |
-| `npm run verify:python` | 內嵌的 Python `build_qubo()` == TypeScript `derive()`，論文算例再 == 對照矩陣（**三方一致**；延伸案例沒有對照矩陣，為兩方一致） |
+| `npm run verify` | **目錄**：每個案例指向的論文都在 `REFERENCES`、`ALL_CASES` 恰為 Glover 等的 11 個算例、案例 id 不重複。**算例**（任何論文的）：推導的 Q == 該論文印的對照矩陣（逐格）、加性常數、窮舉最佳解 == 對照解、`yOriginal = yQubo + constant`、最佳解代回原始約束全部滿足、直接窮舉原始約束模型 == 對照解。**延伸案例**：QUBO 最佳 + 常數 == 約束窮舉最佳、每個 QUBO 最佳解都可行、簡併度一致（無 slack 時）、輔助變數等於其乘積、由論文數字推得的值（若有）。外加 tabu 回歸守衛 |
+| `npm run verify:python` | 內嵌的 Python `build_qubo()` == TypeScript `derive()`，算例再 == 該論文印的對照矩陣（**三方一致**；延伸案例沒有對照矩陣，為兩方一致） |
 | `npm run verify:emit` | 把產出的 Python **原封不動執行**，確認每個案例 × 十種 tier／sampler 組合都印出參照答案（31 案例共 310 支程式；DA 演算法版是真的執行退火） |
 | `npm run verify:embed` | Pegasus 拓樸與 `dwave_networkx` 的 fixture 完全一致；嵌入檢查器擋得下每一種錯誤嵌入；31 個案例全部嵌入成功並通過檢查器 |
 | `npm run verify:anneal` | 數位退火重現：31 個案例的最佳值都達到窮舉最佳（回歸守衛）、同種子同結果、平行試翻的接受率不低於單位元 SA、每個案例都放得進兩代 DA 的暫存器、`quantize` 落在暫存器範圍內；目標／懲罰分離：`Q(P) = cost + P·penalty`、懲罰不為負、懲罰為 0 只出現在可行解且最佳解達得到、原生寫法省下的 slack 位元數一致 |
@@ -98,7 +108,7 @@ npm run verify:all
 以 git dependency 釘 tag：
 
 ```json
-{ "dependencies": { "qubo-core": "github:yuuchilyann/qubo-core#v0.13.0" } }
+{ "dependencies": { "qubo-core": "github:yuuchilyann/qubo-core#v0.14.0" } }
 ```
 
 | tag | 內容 |
@@ -116,6 +126,7 @@ npm run verify:all
 | `v0.11.0` | **數位退火**（工具功能，不是案例）：`samplers/digitalAnnealer`（照 Aramon et al. 2019 的 Algorithm 2 重現平行試翻與動態偏移；`trial: 'single'` 為同排程的單位元 SA 對照；可輸出教學軌跡）、`hardware/daPrecision`（第一代與第三代 DA 的暫存器寬度、`precisionReport`、`quantize`）。新增 `verify:anneal`（併入 `verify:all`）與 `docs/DIGITAL_ANNEALER.md`。既有 API 無變更 |
 | `v0.12.0` | **第三代以後的 DA 提交結構**：`hardware/daConstraints`。`splitPenalty`（在 P = 0 與 P = 1 各推導一次相減，得到目標與懲罰兩個多項式）、`nativeForm`（每條約束分成 one-hot／不等式／懲罰，one-hot 判斷單向、雙向或重疊；計算原生不等式省下的 slack 位元）、`evaluatePolynomial`。`verify:anneal` 新增窮舉檢查。既有 API 無變更 |
 | `v0.13.0` | **富士通 DA 的 Python 產碼**：sampler 目錄新增 `da`（DA 演算法的純 Python 版，免安裝，`verify:emit` 實際執行）與 `amplify-da4`（透過 Fixstars Amplify 的 `FujitsuDA4Client`，需要富士通 token；第 2 層為原生約束寫法，`emitAmplifyNativeFor`）。`SamplerSpec` 新增 `family` 與選填的 `tokenSetup`，新增 `tokenSetupFor()` 與選用的 `check:amplify`（真的 Amplify 1.7.3 上 62／62 通過）；`installCommand()` 在沒有套件時回傳空字串，非 Ocean 套件的 conda 指令改走 pip。`verify:emit` 從 186 支擴充到 310 支。**消費端要補兩個字典鍵**：`sampler.limit.da`、`sampler.limit.amplifyDa4` |
+| `v0.14.0` | **案例來源不再限於一篇論文**：判準 1 改為「出自可公開查證的論文」。新增 `src/references.ts`（`REFERENCES`、`findReference`；子路徑 `qubo-core/references`）與型別 `Reference`、`RefId`、`FormulationSource`。每個案例新增必填的 `ref`（`section`／`pages` 指向的論文；現有 31 個都是 `glover2019`），以及選填的 `formulation`（QUBO 寫法照著或對照過的另一篇論文）與 `citedWorks`。新增 `OTHER_WORKED_CASES`（其他論文的算例，目前為空）與 `WORKED_CASES`；`CATALOG` 改為 `[...WORKED_CASES, ...EXTENDED_CASES]`，內容不變。`ALL_CASES` 不變。`verify` 新增目錄檢查（`verifyCatalogue`），`CaseReport` 新增 `ref`。產出的 Python 指名出處論文：Glover 等的 11 個算例逐字不變，延伸案例的開頭說明改寫。既有匯出的名稱與形狀不變；只讀取案例的消費端不受影響，自己建構 `QuboCase`／`ExtendedCase` 物件的要補上 `ref` |
 
 沒有 build 步驟：原始碼以 TypeScript 出貨，因為消費端都是 bundler 環境，
 而且這樣驗證腳本檢查的就是前端實際載入的那些模組，不是它們的編譯副本。

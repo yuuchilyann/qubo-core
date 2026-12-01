@@ -1,6 +1,9 @@
 /**
- * Problems the paper NAMES but never works — the §1 list on pp.3–4 ("the QUBO
- * model encompasses the following important optimization problems").
+ * Problems Glover, Kochenberger & Du (2019) NAME but never work — the §1 list on
+ * pp.3–4 ("the QUBO model encompasses the following important optimization
+ * problems"), and the problems §6 mentions while citing other work. In this
+ * file "the paper" is always that one (`ref: 'glover2019'`); any other paper
+ * is named, and recorded in `formulation` or `citedWorks`.
  *
  * None of these has a published instance, Q or answer, so each is an
  * `ExtendedCase`: the instance is chosen here, and correctness is established
@@ -32,6 +35,7 @@ import { NUMBERS, TUTORIAL_GRAPH } from './natural';
 export const maxIndependentSet: ExtendedCase = {
   source: 'mentioned',
   id: 'max-independent-set',
+  ref: 'glover2019',
   section: '§1',
   pages: [4, 4],
   group: 'knownPenalty',
@@ -73,6 +77,8 @@ export const maxIndependentSet: ExtendedCase = {
 export const maxClique: ExtendedCase = {
   source: 'mentioned',
   id: 'max-clique',
+  ref: 'glover2019',
+  citedWorks: ['chapuis2018'],
   section: '§1',
   pages: [4, 4],
   group: 'knownPenalty',
@@ -112,6 +118,7 @@ const DIVERSITY_PICK = 4;
 export const maxDiversity: ExtendedCase = {
   source: 'mentioned',
   id: 'max-diversity',
+  ref: 'glover2019',
   section: '§1',
   pages: [3, 3],
   group: 'general',
@@ -157,6 +164,7 @@ export const TOMOGRAPHY_SUMS = { rows: [2, 1, 2], cols: [2, 1, 2] };
 export const discreteTomography: ExtendedCase = {
   source: 'mentioned',
   id: 'discrete-tomography',
+  ref: 'glover2019',
   section: '§1',
   pages: [4, 4],
   group: 'general',
@@ -214,6 +222,8 @@ export const TASK_COMM: { i: number; j: number; cost: number }[] = [
 export const taskAllocation: ExtendedCase = {
   source: 'mentioned',
   id: 'task-allocation',
+  ref: 'glover2019',
+  citedWorks: ['lewis2005'],
   section: '§1',
   pages: [3, 3],
   group: 'general',
@@ -265,6 +275,7 @@ export const BUDGET_ROWS = [
 export const capitalBudgeting: ExtendedCase = {
   source: 'mentioned',
   id: 'capital-budgeting',
+  ref: 'glover2019',
   section: '§1',
   pages: [3, 3],
   group: 'general',
@@ -306,6 +317,7 @@ export const KNAPSACK_CAPS = [10, 8];
 export const multipleKnapsack: ExtendedCase = {
   source: 'mentioned',
   id: 'multiple-knapsack',
+  ref: 'glover2019',
   section: '§1',
   pages: [3, 3],
   group: 'general',
@@ -408,6 +420,7 @@ function facilityRows() {
 export const pMedian: ExtendedCase = {
   source: 'mentioned',
   id: 'p-median',
+  ref: 'glover2019',
   section: '§1',
   pages: [3, 3],
   group: 'general',
@@ -457,6 +470,13 @@ export const pMedian: ExtendedCase = {
 export const warehouseLocation: ExtendedCase = {
   source: 'mentioned',
   id: 'warehouse-location',
+  ref: 'glover2019',
+  formulation: {
+    ref: 'kochenbergerGlover2006',
+    section: '§5.1',
+    relation: 'agrees',
+    note: 'They complement y and apply Transformation #2 to x_ij + (1 - y_i) <= 1, giving P*x_ij*(1 - y_i): the p.10 row-4 penalty used here, term for term. Their instances are random, so only the recipe is compared, not numbers.',
+  },
   section: '§1',
   pages: [4, 4],
   group: 'general',
@@ -518,6 +538,7 @@ const pairIndex = (i: number, j: number) => ORDER_PAIRS.findIndex(([a, b]) => a 
 export const linearOrdering: ExtendedCase = {
   source: 'mentioned',
   id: 'linear-ordering',
+  ref: 'glover2019',
   section: '§1',
   pages: [4, 4],
   group: 'general',
@@ -585,6 +606,7 @@ const CLUSTER_NODES = 4;
 export const cliquePartitioning: ExtendedCase = {
   source: 'mentioned',
   id: 'clique-partitioning',
+  ref: 'glover2019',
   section: '§1',
   pages: [4, 4],
   group: 'general',
@@ -649,6 +671,7 @@ export const SAT3_CLAUSES: Clause[] = [
 export const max3Sat: ExtendedCase = {
   source: 'mentioned',
   id: 'max-3-sat',
+  ref: 'glover2019',
   section: '§1',
   pages: [4, 4],
   group: 'knownPenalty',
@@ -703,6 +726,13 @@ export const NAE_TRIPLES: [number, number, number][] = [
 export const constraintSatisfaction: ExtendedCase = {
   source: 'mentioned',
   id: 'constraint-satisfaction',
+  ref: 'glover2019',
+  formulation: {
+    ref: 'kochenbergerGlover2006',
+    section: '§5.2',
+    relation: 'differs',
+    note: 'They treat a CSP as a linear equality system Ax = b recast with Transformation #1. This case is a not-all-equal CSP written as clauses instead, to show cubic terms cancelling.',
+  },
   section: '§1',
   pages: [4, 4],
   group: 'knownPenalty',
@@ -754,6 +784,8 @@ export const graphPartitioning: ExtendedCase = {
   source: 'mentioned',
   mention: 'cited',
   id: 'graph-partitioning',
+  ref: 'glover2019',
+  citedWorks: ['mniszewski2016', 'ushijimaMwesigwa2017'],
   section: '§6',
   pages: [32, 32],
   group: 'general',
@@ -812,6 +844,13 @@ export const portfolio: ExtendedCase = {
   source: 'mentioned',
   mention: 'cited',
   id: 'portfolio',
+  ref: 'glover2019',
+  citedWorks: ['elsokkary2017', 'kalra2018'],
+  formulation: {
+    ref: 'kochenbergerMa2019',
+    relation: 'unchecked',
+    note: "The authors' own white paper on portfolio QUBOs is not public, so it could not be compared; this case uses the textbook binary Markowitz form.",
+  },
   section: '§6',
   pages: [32, 32],
   group: 'general',
@@ -854,6 +893,8 @@ export const maxMatching: ExtendedCase = {
   source: 'mentioned',
   mention: 'cited',
   id: 'max-matching',
+  ref: 'glover2019',
+  citedWorks: ['lucas2014'],
   section: '§6',
   pages: [31, 31],
   group: 'knownPenalty',
@@ -939,6 +980,13 @@ export const communityDetection: ExtendedCase = {
   source: 'mentioned',
   mention: 'cited',
   id: 'community-detection',
+  ref: 'glover2019',
+  citedWorks: ['mniszewski2018', 'negre2019'],
+  formulation: {
+    ref: 'negre2019',
+    relation: 'follows',
+    note: 'Their form: k communities, a one-hot row per node (Transformation #1), modularity maximised. The objective is scaled by (2m)^2 so that every coefficient is an integer.',
+  },
   section: '§6',
   pages: [32, 32],
   group: 'general',
@@ -1003,6 +1051,13 @@ export const shortestPath: ExtendedCase = {
   source: 'mentioned',
   mention: 'cited',
   id: 'shortest-path',
+  ref: 'glover2019',
+  citedWorks: ['pakin2017'],
+  formulation: {
+    ref: 'pakin2017',
+    relation: 'differs',
+    note: 'Pakin encodes a maze; this case uses the standard flow-conservation formulation, one variable per arc.',
+  },
   section: '§6',
   pages: [31, 31],
   group: 'general',
@@ -1070,6 +1125,8 @@ export const travellingSalesman: ExtendedCase = {
   source: 'mentioned',
   mention: 'cited',
   id: 'travelling-salesman',
+  ref: 'glover2019',
+  citedWorks: ['feld2018', 'clark2019', 'ohzeki2018'],
   section: '§6',
   pages: [32, 32],
   group: 'general',
@@ -1152,6 +1209,13 @@ export const trafficFlow: ExtendedCase = {
   source: 'mentioned',
   mention: 'cited',
   id: 'traffic-flow',
+  ref: 'glover2019',
+  citedWorks: ['neukart2017'],
+  formulation: {
+    ref: 'neukart2017',
+    relation: 'follows',
+    note: 'Their QUBO: one route per car (Transformation #1), congestion as the square of the number of cars on each segment, and the weight set by their rule, the most segment-cost terms any one car appears in.',
+  },
   section: '§6',
   pages: [32, 32],
   group: 'general',

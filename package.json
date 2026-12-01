@@ -1,12 +1,13 @@
 {
   "name": "qubo-core",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
   "description": "QUBO derivation engine, classical solvers and Python emitters. Turns a constrained 0/1 model into the standard form xᵀQx.",
   "exports": {
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
+    "./references": "./src/references.ts",
     "./qubo": "./src/qubo.ts",
     "./derive": "./src/derive.ts",
     "./constrained": "./src/constrained.ts",

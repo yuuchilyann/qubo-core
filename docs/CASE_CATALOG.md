@@ -8,14 +8,17 @@
 
 ## 資料模型
 
-每個案例宣告的是**原始約束模型**與論文套用的懲罰規則，Q 由 `derive()` 算出來。
-論文印出的 Q 另存 `paperQ`，只用來做 diff。
+每個案例宣告的是**原始約束模型**與它的來源論文（`ref`）套用的懲罰規則，Q 由 `derive()` 算出來。
+論文印出的 Q 另存 `paperQ`，只用來做 diff。下文說「論文」而沒有指名時，指的是案例自己的 `ref`。
 
 ```ts
-type QuboCase = {          // 論文算例；ALL_CASES 只收這種
+type QuboCase = {          // 算例：論文印了 Q 與答案
   source: 'worked'
+  ref: RefId               // 'glover2019'：section / pages 指向的論文，也是 paperQ 的來源
   section: string          // '§5.2'
-  pages: [number, number]  // 勾稽錨點
+  pages: [number, number]  // 勾稽錨點，依該論文 REFERENCES 條目的 edition
+  formulation?: FormulationSource // QUBO 寫法照著（或對照過）另一篇論文時才有
+  citedWorks?: RefId[]     // 論文為這個問題引用的研究
   model: ConstrainedModel  // 目標式 + 約束 + 每條約束用哪個懲罰配方
   penalty: { paperValue, min, max, step } | null
   paperQ: number[][]       // 只用於比對，永不參與計算
@@ -25,14 +28,38 @@ type QuboCase = {          // 論文算例；ALL_CASES 只收這種
 ```
 
 `yOriginal = yQubo + constant` 這個不變式對每個案例都成立，也被 harness 斷言；
-論文本身就是成對引用這兩個值的（例如 §5.4：「Solving QUBO gives y = −982 … we get
+Glover 等本身就是成對引用這兩個值的（例如 §5.4：「Solving QUBO gives y = −982 … we get
 the original objective function value of 1200 − 982 = 218」）。
 
 另一種是 `ExtendedCase`（`source: 'mentioned'`），給論文**只點名、沒有算例**的問題，
-見下方「延伸案例」。它刻意**沒有** `paperQ`。兩者合稱 `CatalogCase`，完整目錄是
-`CATALOG = [...ALL_CASES, ...EXTENDED_CASES]`。
+見下方「延伸案例」。它刻意**沒有** `paperQ`。兩者合稱 `CatalogCase`。
 
-`ALL_CASES` 維持只收論文算例，因為下游消費端會逐一讀它的 `paperQ`。
+### 出處欄位：`ref`、`formulation`、`citedWorks`
+
+三個欄位回答不同的問題，刻意分開：
+
+| 欄位 | 回答 | 例子（`traffic-flow`） |
+|---|---|---|
+| `ref` + `section` + `pages`（必填） | 這個**問題**出現在哪篇論文的哪裡 | `glover2019`，§6 p.32 |
+| `formulation`（選填） | 這個 **QUBO 寫法**照著（或對照過）哪篇**別的**論文，關係是 `follows`／`agrees`／`differs`／`unchecked` | `neukart2017`，`follows` |
+| `citedWorks`（選填） | `ref` 為這個問題引用了哪些研究 | `[neukart2017]` |
+
+`ref` 必填，新案例不會默默繼承 Glover 等。所有文獻都在 `src/references.ts` 的 `REFERENCES`，
+`RefId` 是封閉的字串聯集，指向不存在的文獻是編譯錯誤；`npm run verify` 另外做一次目錄檢查。
+各案例的值見 [`COVERAGE.md`](COVERAGE.md) 的「來源」與「與原作者寫法的對照」。
+
+### 三個陣列
+
+| 陣列 | 內容 | 型別 |
+|---|---|---|
+| `ALL_CASES` | **只收 Glover 等的 11 個算例**。下游消費端會逐一讀它的 `paperQ`，這個契約不變 | `QuboCase[]` |
+| `OTHER_WORKED_CASES` | 其他論文的算例：論文印了 Q 與答案，和 Glover 等的算例一樣逐格比對。目前是空的 | `QuboCase[]` |
+| `EXTENDED_CASES` | 論文只點名或引用、沒有算例的問題 | `ExtendedCase[]` |
+
+衍生的清單：`WORKED_CASES = [...ALL_CASES, ...OTHER_WORKED_CASES]`（所有帶 `paperQ` 的案例），
+`CATALOG = [...WORKED_CASES, ...EXTENDED_CASES]`（全目錄）。`verifyAll()`、`verify:python`、
+`verify:emit`、`verify:embed`、`verify:anneal` 都走 `CATALOG`，所以其他論文的算例一加進來就
+受到和 Glover 等算例完全相同的檢查（`verifyCase`：Q 逐格、常數、答案、可行性、約束窮舉）。
 
 ## 懲罰配方
 
@@ -65,7 +92,7 @@ the original objective function value of 1200 − 982 = 218」）。
 P = 最大 load + 1 時零錯誤；P = 最大 load 時有 95 個模型出現平手解；Python 與 TypeScript
 的 Q 全部一致。
 
-## 各案例
+## 各案例（Glover 等的算例，`ALL_CASES`）
 
 | § | id | n | P | 常數 | xᵀQx | 原始 y | 用到的配方 |
 |---|---|---|---|---|---|---|---|
@@ -89,9 +116,10 @@ QUBO，直接列舉原始決策變數、丟掉不可行的、用原始目標式�
 
 ## 延伸案例（論文點名或引用、但沒有算例的問題）
 
-論文 §1（pp.3–4）列了二十多種「QUBO 涵蓋的問題」，§6 也提到幾種，但只有 §2–§5.5
-這十一個有算例。其餘的問題論文**沒有給實例、沒有印 Q、也沒有答案**。
-論文提到的每一項各自是哪種狀態、哪些沒有收錄與原因，見 [`COVERAGE.md`](COVERAGE.md)。
+目前的延伸案例都出自 Glover 等（`ref: 'glover2019'`）。該文 §1（pp.3–4）列了二十多種
+「QUBO 涵蓋的問題」，§6 也提到幾種，但只有 §2–§5.5 這十一個有算例。其餘的問題該文
+**沒有給實例、沒有印 Q、也沒有答案**。每一項各自是哪種狀態、哪些沒有收錄與原因，
+見 [`COVERAGE.md`](COVERAGE.md)。
 
 延伸案例的實例是本庫自己選的，所以沒有東西可以 diff。替代的參照是**約束窮舉**，
 它不經過 `derive()`。`verifyExtended()` 斷言：
@@ -301,7 +329,7 @@ Python 都會寫「cited」而不是「named」。
 論文提到但本庫沒有收錄的問題（三種指派問題、帶約束的生成樹、多車車輛路徑等），
 以及每一項的原因與追查過的來源，統一記錄在 [`COVERAGE.md`](COVERAGE.md)。
 
-## 值得注意的幾點
+## 值得注意的幾點（Glover 等的算例）
 
 ### §3.1 Number Partitioning — 「自然形式」其實是通用配方的特例
 
@@ -359,33 +387,46 @@ p.28 印出的目標函數與 p.29 印出的 Q 矩陣互相矛盾：
 
 ## 新增案例的步驟
 
-### 論文算例
+### 共同的第一步：來源論文
 
-1. 在 `src/cases/` 對應的 group 檔裡加一個 `QuboCase`（`source: 'worked'`）
-2. 填 `model`（原始約束模型）、`paperQ`、`paperConstant`、`paperSolution`
-3. 加進 `src/cases/index.ts` 的 `ALL_CASES`
-4. 在 `src/i18n/locales/zh.tsx` 加四個情境字串（`case.<id>.name` / `.scenario` /
-   `.xMeans` / `.uses`），並在 `src/components/CaseScenario.tsx` 的 `SCENARIOS`
-   註冊。鍵是明寫的，漏掉會是編譯錯誤而不是頁面上一行原始 key
-5. `npm run verify:all` — 三道驗證都要綠
+1. 對照 [`COVERAGE.md`](COVERAGE.md) 的收錄判準：問題出自可公開查證的論文（記下文獻、節與頁）、
+   有可公開查證的定義、能精確驗證、不是自有方法。沒有論文出處的案例不收
+2. 論文還不在 `src/references.ts` 時：把它的 id 加進 `src/types.ts` 的 `RefId`，再在
+   `REFERENCES` 加一筆。**只填查證過的欄位**，不憑記憶補 DOI；頁碼依哪個版本寫在 `edition`；
+   授權（`licence`）與是否經同儕審查（`peerReviewed`，未確認就是 `null`）照實填
+3. 在 `COVERAGE.md` 的「來源」表加一列，並照範本為這篇論文新增一節收錄狀態表
+
+### 論文算例（論文印了 Q 與答案）
+
+`ALL_CASES` 只收 Glover 等的 11 個算例，已經收齊；**其他論文的算例一律放 `OTHER_WORKED_CASES`**。
+
+1. 在 `src/cases/` 加一個 `QuboCase`（`source: 'worked'`），`ref` 指向那篇論文，
+   `section` / `pages` 指向**算例所在處**；同一篇論文的案例可以放在同一個新檔
+2. 填 `model`（原始約束模型）、`paperQ`、`paperConstant`、`paperSolution`。`paperQ` 存成
+   `derive()` 的對稱全矩陣形式；論文若印上三角或其他形式，換算後存入，並在案例註解寫明怎麼換算的
+3. 加進 `src/cases/index.ts` 的 `OTHER_WORKED_CASES`（不是 `ALL_CASES`）
+4. 站台端：情境字串與 `SCENARIOS` 註冊（見下方延伸案例第 8 步），出處標示依 `ref`
+5. 更新本文件的案例表與 [`COVERAGE.md`](COVERAGE.md) 該篇論文的狀態表
+6. `npm run verify:all` — 全部都要綠
 
 如果 `derive()` 算不出 `paperQ`，**先懷疑 `model` 宣告錯了**，不要去改 `paperQ`。
-`paperQ` 是外部真值，不是可以調整到符合的參數。
+`paperQ` 是外部真值，不是可以調整到符合的參數。論文自己前後矛盾時（例如 §5.4 QAP 的式子與 Q），
+照「值得注意的幾點」的做法寫明哪一邊有誤、依據是什麼。
 
-### 延伸案例
+### 延伸案例（論文只點名或引用，沒有算例）
 
-1. 對照 [`COVERAGE.md`](COVERAGE.md) 的收錄判準：問題確實出現在論文裡（記下節與頁）、
-   有可公開查證的定義、能精確驗證、不是自有方法
-2. 在 `src/cases/extended.ts` 加一個 `ExtendedCase`（`source: 'mentioned'`），
-   `section` / `pages` 指向**提到處**；§6 引用的問題加上 `mention: 'cited'`；
-   `group` 依所用的配方歸類
+1. 確認問題確實出現在 `ref` 那篇論文裡，記下節與頁
+2. 在 `src/cases/` 加一個 `ExtendedCase`（`source: 'mentioned'`），`ref` 指向點名的論文，
+   `section` / `pages` 指向**提到處**；只在引用他人研究時提到的，加上 `mention: 'cited'`，
+   並把被引用的研究列在 `citedWorks`；`group` 依所用的配方歸類
 3. 實例盡量沿用論文已有的資料；能從論文數字推得最佳值時填 `anchor`，並寫明推導。
-   能找到原作者或被引用研究的寫法時，以它為準，或在註解寫明差異
+   能找到原作者或被引用研究的寫法時，以它為準，或在註解寫明差異，並填 `formulation`
+   （`follows`／`agrees`／`differs`／`unchecked`，附一兩句英文 `note`）
 4. 在檔案註解裡寫明 P 為什麼這樣選：附一個推得出來的充分界
 5. 加進 `src/cases/index.ts` 的 `EXTENDED_CASES`
 6. 量測實際門檻：P 低於某個正值時驗證應該失敗。若 P = 0 也通過，代表約束沒有起作用，
    要換實例（見 `portfolio` 的例子）
 7. 更新本文件的表格、P 對照表，以及 [`COVERAGE.md`](COVERAGE.md) 的狀態
-8. 站台端：情境字串、`SCENARIOS` 註冊、問題檢視；「論文僅點名／§6 引用」的標示會依
-   `mention` 自動套用
+8. 站台端：情境字串、`SCENARIOS` 註冊、問題檢視；「論文僅點名／引用」的標示會依
+   `mention` 自動套用，出處依 `ref`
 9. `npm run verify:all`

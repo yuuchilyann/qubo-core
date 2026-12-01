@@ -1,6 +1,7 @@
 /**
- * Runs the reconciliation harness against the eleven worked paper cases, and
- * the constrained-search checks against the cases the paper only names.
+ * Runs the catalogue checks, then the reconciliation harness against every
+ * worked case (diffed against the Q its paper prints), and the constrained-search
+ * checks against the cases a paper only names. Each case's paper is its `ref`.
  *
  *     npm run verify
  *
@@ -29,22 +30,37 @@ const server = await createServer({
 let failed = 0;
 
 try {
-  const { verifyAll, verifyTabuAgreement } = await server.ssrLoadModule(
+  const { verifyAll, verifyCatalogue, verifyTabuAgreement } = await server.ssrLoadModule(
     '/src/verify/harness.ts',
   );
+  const { findReference } = await server.ssrLoadModule('/src/references.ts');
 
   console.log(`\n${BOLD}QUBO Model Explorer — case reconciliation${RESET}`);
-  console.log(
-    `${DIM}Glover, Kochenberger & Du, "A Tutorial on Formulating and Using QUBO Models"${RESET}\n`,
-  );
 
-  for (const report of verifyAll()) {
+  console.log(`\n${BOLD}Catalogue${RESET}`);
+  for (const check of verifyCatalogue()) {
+    const mark = check.ok ? `${GREEN}✓${RESET}` : `${RED}✗${RESET}`;
+    console.log(`  ${mark} ${check.name}  ${DIM}${check.detail ?? ''}${RESET}`);
+    if (!check.ok) failed++;
+  }
+
+  const reports = verifyAll();
+  console.log(`\n${BOLD}Cases${RESET} ${DIM}— sources:${RESET}`);
+  for (const ref of [...new Set(reports.map((r) => r.ref))]) {
+    const r = findReference(ref);
+    console.log(`  ${DIM}${ref.padEnd(12)} ${r.label}, "${r.title}"${RESET}`);
+  }
+  console.log('');
+
+  for (const report of reports) {
     const head = report.ok ? `${GREEN}PASS${RESET}` : `${RED}FAIL${RESET}`;
     const tag =
       report.source === 'worked'
         ? ''
-        : `  ${DIM}(${report.mention === 'cited' ? 'cited in §6' : 'named in the paper'}, not worked — no paper Q)${RESET}`;
-    console.log(`${head}  ${report.section.padEnd(6)} ${report.id}  ${DIM}n=${report.n}${RESET}${tag}`);
+        : `  ${DIM}(${report.mention === 'cited' ? `cited in ${report.section}` : 'named in the paper'}, not worked — no paper Q)${RESET}`;
+    console.log(
+      `${head}  ${report.ref.padEnd(12)} ${report.section.padEnd(6)} ${report.id}  ${DIM}n=${report.n}${RESET}${tag}`,
+    );
     for (const check of report.checks) {
       const mark = check.ok ? `${GREEN}✓${RESET}` : `${RED}✗${RESET}`;
       console.log(`        ${mark} ${check.name}`);

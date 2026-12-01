@@ -1,7 +1,9 @@
 /**
- * §2 and §3 — models that land in QUBO form without any penalty machinery.
+ * §2 and §3 of Glover, Kochenberger & Du (2019) — models that land in QUBO form
+ * without any penalty machinery. "The paper" in this file is that one
+ * (`ref: 'glover2019'`, arXiv v6 pagination).
  *
- * Every `paperQ` / `paperSolution` below is transcribed from the PDF and is used
+ * Every `paperQ` / `paperSolution` below is transcribed from its PDF and is used
  * only as the reconciliation target; the Q the app actually shows is derived.
  */
 
@@ -28,6 +30,7 @@ export const TUTORIAL_GRAPH: Graph = {
 export const helloWorld: QuboCase = {
   source: 'worked',
   id: 'hello-world',
+  ref: 'glover2019',
   section: '§2',
   pages: [5, 5],
   group: 'natural',
@@ -73,6 +76,7 @@ const C_SUM = NUMBERS.reduce((a, b) => a + b, 0); // 166
 export const numberPartitioning: QuboCase = {
   source: 'worked',
   id: 'number-partitioning',
+  ref: 'glover2019',
   section: '§3.1',
   pages: [6, 7],
   group: 'natural',
@@ -112,6 +116,7 @@ export const numberPartitioning: QuboCase = {
 export const maxCut: QuboCase = {
   source: 'worked',
   id: 'max-cut',
+  ref: 'glover2019',
   section: '§3.2',
   pages: [7, 9],
   group: 'natural',

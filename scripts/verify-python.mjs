@@ -1,6 +1,6 @@
 /**
  * Cross-verifies the embedded Python modelling module against the TypeScript
- * derivation and against the paper.
+ * derivation and against the Q matrix each worked case's own paper prints.
  *
  *     npm run verify:python
  *
@@ -10,9 +10,9 @@
  * silently drift. This script executes the real module under the system Python,
  * feeds it every model the catalogue ships, and asserts three-way agreement:
  *
- *     Python build_qubo()  ==  TypeScript derive()  ==  the paper's printed Q
+ *     Python build_qubo()  ==  TypeScript derive()  ==  the Q printed by the case's paper (its `ref`)
  *
- * A case the paper only names has no printed Q, so for it the agreement is
+ * A case its paper only names has no printed Q, so for it the agreement is
  * two-way (Python == TypeScript) and the output says so.
  *
  * Requires `python` on PATH. No third-party packages: the module is pure stdlib.
@@ -146,4 +146,4 @@ if (failed) {
   );
   process.exit(1);
 }
-console.log(`\n${GREEN}${BOLD}Python module matches TypeScript on all cases, and the paper on every worked example.${RESET}\n`);
+console.log(`\n${GREEN}${BOLD}Python module matches TypeScript on all cases, and on every worked example the Q its own paper prints.${RESET}\n`);

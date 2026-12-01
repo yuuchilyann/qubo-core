@@ -1,6 +1,8 @@
 /**
- * §5 — the general-purpose route. Transformation #1 (`P(Ax − b)²`), Transformation
- * #2 (`Σ xⱼ ≤ 1 ⇒ P Σ xᵢxⱼ`), slack variables via binary expansion, or a mixture.
+ * §5 of Glover, Kochenberger & Du (2019), the paper this file means throughout
+ * (`ref: 'glover2019'`) — the general-purpose route. Transformation #1
+ * (`P(Ax − b)²`), Transformation #2 (`Σ xⱼ ≤ 1 ⇒ P Σ xᵢxⱼ`), slack variables via
+ * binary expansion, or a mixture.
  */
 
 import type { Constraint, Graph, QuboCase } from '../types';
@@ -17,6 +19,7 @@ import { decisionVars, gridVars, row, unitRow } from './helpers';
 export const setPartitioning: QuboCase = {
   source: 'worked',
   id: 'set-partitioning',
+  ref: 'glover2019',
   section: '§5.1',
   pages: [19, 20],
   group: 'general',
@@ -114,6 +117,7 @@ function coloringConstraints(): Constraint[] {
 export const graphColoring: QuboCase = {
   source: 'worked',
   id: 'graph-coloring',
+  ref: 'glover2019',
   section: '§5.2',
   pages: [21, 24],
   group: 'general',
@@ -166,6 +170,7 @@ export const graphColoring: QuboCase = {
 export const general01: QuboCase = {
   source: 'worked',
   id: 'general-01',
+  ref: 'glover2019',
   section: '§5.3',
   pages: [25, 26],
   group: 'general',
@@ -264,6 +269,7 @@ function qapQuadratic(): { i: number; j: number; coef: number }[] {
 export const qap: QuboCase = {
   source: 'worked',
   id: 'qap',
+  ref: 'glover2019',
   section: '§5.4',
   pages: [27, 29],
   group: 'general',
@@ -313,6 +319,7 @@ export const qap: QuboCase = {
 export const quadraticKnapsack: QuboCase = {
   source: 'worked',
   id: 'quadratic-knapsack',
+  ref: 'glover2019',
   section: '§5.5',
   pages: [29, 30],
   group: 'general',

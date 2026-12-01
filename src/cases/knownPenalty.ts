@@ -1,6 +1,8 @@
 /**
- * §4 — cases whose constraints have a ready-made quadratic penalty in the
- * table on p.10, so no general machinery is needed: just look the row up.
+ * §4 of Glover, Kochenberger & Du (2019), the paper this file means throughout
+ * (`ref: 'glover2019'`) — cases whose constraints have a ready-made quadratic
+ * penalty in the table on p.10, so no general machinery is needed: just look
+ * the row up.
  */
 
 import type { QuboCase } from '../types';
@@ -17,6 +19,7 @@ import { TUTORIAL_GRAPH } from './natural';
 export const minVertexCover: QuboCase = {
   source: 'worked',
   id: 'min-vertex-cover',
+  ref: 'glover2019',
   section: '§4.1',
   pages: [11, 12],
   group: 'knownPenalty',
@@ -54,6 +57,7 @@ export const minVertexCover: QuboCase = {
 export const setPacking: QuboCase = {
   source: 'worked',
   id: 'set-packing',
+  ref: 'glover2019',
   section: '§4.2',
   pages: [13, 14],
   group: 'knownPenalty',
@@ -94,6 +98,7 @@ export const setPacking: QuboCase = {
 export const max2Sat: QuboCase = {
   source: 'worked',
   id: 'max-2-sat',
+  ref: 'glover2019',
   section: '§4.3',
   pages: [14, 16],
   group: 'knownPenalty',

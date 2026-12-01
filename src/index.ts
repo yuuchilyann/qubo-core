@@ -10,6 +10,7 @@
  */
 
 export * from './types';
+export * from './references';
 export * from './qubo';
 export * from './derive';
 export * from './constrained';

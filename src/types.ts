@@ -3,19 +3,25 @@
  *
  * Design rule that governs this whole file: **the Q matrix is never authored by
  * hand**. Every case declares its ORIGINAL constrained model plus the penalty
- * rules the paper applies to it; `lib/derive.ts` computes Q from that. The Q
- * matrix printed in the paper is stored separately (`paperQ`) purely so the app
- * can diff the two and prove the derivation reproduces the publication.
+ * rules its source paper applies to it; `derive.ts` computes Q from that. Where
+ * that paper prints a Q matrix, it is stored separately (`paperQ`) purely so
+ * the app can diff the two and prove the derivation reproduces the publication.
+ *
+ * "The paper" below always means a case's own source, the one its `ref` names
+ * (see `references.ts`). The penalty recipes and the vocabulary (§5, the p.10
+ * table, Transformation #1/#2) are those of Glover, Kochenberger & Du (2019),
+ * `ref: 'glover2019'`, whichever paper a case comes from.
  */
 
 /** Objective direction. Penalties are ADDED when minimising, SUBTRACTED when maximising. */
 export type Sense = 'min' | 'max';
 
-/** Constraint relation as written in the paper. */
+/** Constraint relation as written in the case's source paper. */
 export type Relation = '<=' | '=' | '>=';
 
 /**
- * How a given constraint is turned into a quadratic penalty.
+ * How a given constraint is turned into a quadratic penalty. Section and page
+ * numbers here are Glover, Kochenberger & Du (2019).
  *
  * - `transform1`   — the general recipe of §5: `P(a·x − b)²`. Requires an equality,
  *                    so inequalities must first be closed with a slack variable.
@@ -39,15 +45,16 @@ export type Constraint = {
   coeffs: number[];
   rel: Relation;
   rhs: number;
-  /** Which penalty recipe the paper applies to this row. */
+  /** Which penalty recipe is applied to this row (the source paper's, where it states one). */
   method: PenaltyMethod;
   /** Human label used in the formulation trace, e.g. `node 1: exactly one colour`. */
   label?: string;
   /**
-   * For an inequality closed by a slack variable: the upper bound the PAPER
-   * chose for the slack activity. The paper picks these by inspection ("...
-   * estimating a reasonable value for how large the slack activity could be",
-   * p.25), so they are data, not something we may silently derive.
+   * For an inequality closed by a slack variable: the upper bound chosen for
+   * the slack activity — by the source paper, for its worked examples. Glover
+   * et al. (2019) pick these by inspection ("... estimating a reasonable value
+   * for how large the slack activity could be", p.25), so they are data, not
+   * something we may silently derive.
    */
   slackBound?: number;
 };
@@ -71,7 +78,7 @@ export type VarMeta = {
    * variables, introduced by the higher-order reduction (§7 point 4).
    */
   kind: 'decision' | 'slack' | 'aux';
-  /** Original double-subscript label before the paper's renumbering, if any. */
+  /** Original double-subscript label before the source paper's renumbering, if any. */
   origin?: string;
   /** Domain coordinates, consumed by the domain views. */
   node?: number;
@@ -94,8 +101,9 @@ export type Graph = {
 };
 
 /**
- * The original, human-readable model — exactly as the paper states it before
- * any QUBO recasting.
+ * The original, human-readable model — exactly as the case's source paper
+ * states it (or, for an instance chosen here, as the problem is defined there)
+ * before any QUBO recasting.
  */
 export type ConstrainedModel = {
   sense: Sense;
@@ -163,24 +171,155 @@ export type SampleSet = {
   elapsedMs: number;
 };
 
-/** Which pedagogical group a case belongs to (mirrors the paper's own arc). */
+/** Which pedagogical group a case belongs to (mirrors the arc of Glover et al. 2019, §3–§5). */
 export type CaseGroup = 'natural' | 'knownPenalty' | 'general';
 
-/** Fields every catalogued case carries, whatever its relationship to the paper. */
+// ── provenance ────────────────────────────────────────────────────────────
+
+/**
+ * Identifier of a paper in `REFERENCES` (`references.ts`): first author and
+ * year, camel-cased.
+ *
+ * A closed union on purpose: a case that cites a paper missing from the table
+ * is a compile error, not a dangling string. Adding a paper means adding it here
+ * and to `REFERENCES` together.
+ */
+export type RefId =
+  | 'glover2019'
+  | 'kochenbergerGlover2006'
+  | 'lucas2014'
+  | 'pakin2017'
+  | 'neukart2017'
+  | 'mniszewski2016'
+  | 'ushijimaMwesigwa2017'
+  | 'mniszewski2018'
+  | 'negre2019'
+  | 'chapuis2018'
+  | 'lewis2005'
+  | 'feld2018'
+  | 'clark2019'
+  | 'ohzeki2018'
+  | 'elsokkary2017'
+  | 'kalra2018'
+  | 'kochenbergerMa2019';
+
+/**
+ * A published source a case can be traced to.
+ *
+ * Every field is a recorded fact, never a guess: one that has not been checked
+ * against the paper itself, or against the bibliography of a paper that cites
+ * it, is left out (`undefined`), and `peerReviewed` is `null` when that has not
+ * been established. In particular no DOI is ever filled in from memory.
+ */
+export type Reference = {
+  id: RefId;
+  /** Every author, as the paper (or the citing bibliography) prints them. */
+  authors: string[];
+  /**
+   * Short form for running text, generated code and badges, e.g.
+   * `Glover et al. (2019)`. Unique across the table.
+   */
+  label: string;
+  year: number;
+  title: string;
+  /**
+   * The title to quote in a credit line, when it differs from `title` — e.g. the
+   * shorter title of an arXiv listing. Kept so existing output stays as it was.
+   */
+  shortTitle?: string;
+  /**
+   * Authors as a credit line names them, when the paper is credited in
+   * generated code, e.g. `Glover, Kochenberger & Du`.
+   */
+  creditAuthors?: string;
+  /** Journal, proceedings or report series, with volume and pages where recorded. */
+  venue?: string;
+  /** Publisher DOI, without the `https://doi.org/` prefix. */
+  doi?: string;
+  /** arXiv identifier, e.g. `1811.11538`, without a version suffix. */
+  arxiv?: string;
+  /** Where the version cited here can be read. */
+  url?: string;
+  /** The terms the text is available under, where recorded. Cases cite and re-derive; they never copy text. */
+  licence?: string;
+  /** `true` journal or refereed proceedings; `false` preprint, white paper or report; `null` not established. */
+  peerReviewed: boolean | null;
+  /**
+   * The exact version that section and page numbers in this library refer to,
+   * when it matters (page numbers differ between preprint and journal).
+   */
+  edition?: string;
+  /** Where the facts above were taken from, and anything else a reader should know. */
+  note?: string;
+};
+
+/** How a case's formulation relates to the paper it is compared with. */
+export type FormulationRelation =
+  /** The case uses that paper's QUBO (objective, penalty and, where given, the weight rule). */
+  | 'follows'
+  /** Built independently here, then checked to coincide with that paper's QUBO term for term. */
+  | 'agrees'
+  /** That paper uses another formulation of the problem; the case deliberately does not follow it. */
+  | 'differs'
+  /** That paper's formulation could not be read, so no comparison was made. */
+  | 'unchecked';
+
+/**
+ * Whose formulation a case follows, or is compared with — recorded only when
+ * that is a different paper from the one the case is traced to (`ref`).
+ *
+ * Kept apart from `ref` because the two answer different questions: `ref` says
+ * where the PROBLEM appears (Glover et al. cite traffic-flow optimisation on
+ * p.32); `formulation` says where the QUBO comes from (Neukart et al.'s).
+ */
+export type FormulationSource = {
+  ref: RefId;
+  relation: FormulationRelation;
+  /** Section of that paper, where recorded. */
+  section?: string;
+  /** Inclusive page range in that paper, where recorded. */
+  pages?: [number, number];
+  /** One or two sentences, in English, on what matches or differs. */
+  note: string;
+};
+
+/** Fields every catalogued case carries, whatever its relationship to its source paper. */
 type CaseCommon = {
   id: string;
   /**
+   * The paper this case is traced to: the one `section` and `pages` point into,
+   * and the one "the paper" means everywhere else on this case. For a worked
+   * example it is the paper that works it, and whose `paperQ` is diffed; for a
+   * mentioned case, the paper that names it.
+   *
+   * Required, so a new case cannot silently inherit Glover et al. (2019).
+   */
+  ref: RefId;
+  /**
    * e.g. `§5.2` — shown in the source badge. For a worked example this is where
-   * the paper works it; for a mentioned one, where the paper names it.
+   * `ref` works it; for a mentioned one, where `ref` names it.
    */
   section: string;
-  /** Inclusive page range in the PDF, e.g. `[21, 24]`. */
+  /** Inclusive page range in `ref`, in the version its `Reference.edition` names, e.g. `[21, 24]`. */
   pages: [number, number];
+  /**
+   * When the QUBO follows, or is compared with, a paper other than `ref`. Absent
+   * when the case follows `ref` itself (every Glover worked example) or a
+   * textbook form with no single paper to compare with.
+   */
+  formulation?: FormulationSource;
+  /**
+   * Other works `ref` credits for this problem — the studies a `cited` case is
+   * cited through, or works `ref` names elsewhere in connection with it.
+   * Provenance only; nothing here is checked against them.
+   */
+  citedWorks?: RefId[];
   group: CaseGroup;
   /**
    * The reference penalty plus the slider range we expose. For a worked example
-   * `paperValue` is the paper's choice; for a mentioned case the paper made no
-   * choice, so it is ours and the case file must say why.
+   * `paperValue` is the choice of the paper that works it; for a mentioned case
+   * that paper made no choice, so it is ours (or the `formulation` paper's rule)
+   * and the case file must say why.
    */
   penalty: { paperValue: number; min: number; max: number; step: number } | null;
   model: ConstrainedModel;
@@ -197,21 +336,29 @@ type CaseCommon = {
 };
 
 /**
- * A case the paper works numerically: it prints Q, the constant and the answer.
+ * A case its paper (`ref`) works numerically: it prints Q, the constant and the
+ * answer.
  *
- * The name predates `ExtendedCase` and is kept because consumers iterate
+ * Glover et al.'s eleven are in `ALL_CASES`; worked examples from any other
+ * paper go in `OTHER_WORKED_CASES`. Both are diffed against `paperQ` the same
+ * way. The name predates `ExtendedCase` and is kept because consumers iterate
  * `ALL_CASES` and read `paperQ` straight off each element.
  */
 export type QuboCase = CaseCommon & {
   source: 'worked';
-  /** The Q matrix as printed in the paper — used ONLY for the reconciliation diff. */
+  /**
+   * The Q matrix as printed in `ref`, in the full symmetric form `derive()`
+   * produces — used ONLY for the reconciliation diff. If a paper prints another
+   * form (upper-triangular, say), the case stores it symmetrised and its comment
+   * says so; the numbers are never adjusted to match.
+   */
   paperQ: number[][];
-  /** The additive constant the paper states (0 when it drops out). */
+  /** The additive constant `ref` states (0 when it drops out). */
   paperConstant: number;
   /**
-   * The solution the paper reports.
+   * The solution `ref` reports.
    *
-   * Both values are recorded because the paper consistently quotes them as a
+   * Both values are recorded because Glover et al. consistently quote them as a
    * pair — e.g. §5.4: "Solving QUBO gives y = −982 … we get the original
    * objective function value of 1200 − 982 = 218". The invariant
    * `yOriginal = yQubo + constant` therefore holds for every case and is
@@ -221,7 +368,8 @@ export type QuboCase = CaseCommon & {
 };
 
 /**
- * A problem the paper names but never works: no instance, no Q, no answer.
+ * A problem its paper (`ref`) names but never works: no instance, no Q, no
+ * answer.
  *
  * The instance is ours, so there is nothing published to diff against and the
  * case must not pretend otherwise — it deliberately has no `paperQ`. What
@@ -233,15 +381,16 @@ export type QuboCase = CaseCommon & {
 export type ExtendedCase = CaseCommon & {
   source: 'mentioned';
   /**
-   * How the paper mentions the problem. `listed` (the default): it is in the
-   * §1 list of problems QUBO encompasses. `cited`: it only appears in §6, as
-   * the subject of someone else's work the paper cites — a weaker claim, and
-   * the page should say which it is.
+   * How `ref` mentions the problem. `listed` (the default): it names it as one
+   * QUBO covers — for Glover et al. (2019), the §1 list. `cited`: it appears only
+   * as the subject of someone else's work `ref` cites (for Glover et al., §6) —
+   * a weaker claim, and the page should say which it is. Those works are in
+   * `citedWorks`.
    */
   mention?: 'listed' | 'cited';
   /**
-   * An optimum the paper implies without printing it, when one exists — e.g. a
-   * value that follows by a theorem from one of the worked examples. Asserted
+   * An optimum `ref` implies without printing it, when one exists — e.g. a
+   * value that follows by a theorem from one of its worked examples. Asserted
    * against the constrained search, so it ties the instance back to a number
    * the paper does print.
    */

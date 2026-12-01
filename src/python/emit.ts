@@ -1,22 +1,28 @@
 /**
  * Python emitters.
  *
- * Two tiers, mirroring the two levels of abstraction the paper itself works at:
+ * Two tiers, mirroring the two levels of abstraction Glover et al. (2019) work at:
  *
  *   **Tier 1 — "this one problem".** Carries Q as a literal and calls a sampler.
  *   The numbers come from the same derivation the page is displaying, so there
  *   is nothing to drift.
  *
  *   **Tier 2 — "the modelling function".** Ships `build_qubo()` and the original
- *   constrained model, and derives Q inside Python. This is what the paper is
- *   actually teaching, and it is the only artefact with a TS↔Python sync
+ *   constrained model, and derives Q inside Python. This is what that tutorial
+ *   is actually teaching, and it is the only artefact with a TS↔Python sync
  *   obligation — guarded by `npm run verify:python`.
+ *
+ * Every program credits the paper its case is traced to (`ref`, from
+ * `references.ts`) and, where the QUBO follows or is compared with another
+ * paper, names that one too. "The paper" appears in a program only while it
+ * names a single paper, so the phrase cannot point at the wrong one.
  */
 
-import type { CatalogCase, ConstrainedModel, QuboModel } from '../types';
+import type { CatalogCase, ConstrainedModel, FormulationSource, QuboModel, RefId } from '../types';
 import { CONSTRAINED_LIMIT, solveConstrained } from '../constrained';
 import { nativeForm, splitPenalty } from '../hardware/daConstraints';
 import { toUpperTriangular } from '../qubo';
+import { findReference } from '../references';
 import { DA_FUNCTION } from './digitalAnnealer';
 import { FUNCTION_MODULE } from './module';
 import { findSampler, type SamplerId, type SamplerSpec } from './samplers';
@@ -52,11 +58,41 @@ export type Expectation =
   | { kind: 'answer'; label: string; x: number[]; yQubo: number; yOriginal: number }
   | { kind: 'none'; note: string };
 
-const CREDIT = 'Glover, Kochenberger & Du, "A Tutorial on Formulating and Using QUBO Models".';
+/** A credit line for a paper: `Authors, "Title".` */
+function creditFor(id: RefId): string {
+  const r = findReference(id);
+  return `${r.creditAuthors ?? r.authors.join(', ')}, "${r.shortTitle ?? r.title}".`;
+}
 
 function pageLabel(pages: [number, number]): string {
   const [a, b] = pages;
   return a === b ? `p.${a}` : `pp.${a}–${b}`;
+}
+
+/** One sentence on where the QUBO comes from, when that is a second paper. */
+function formulationLine(f: FormulationSource | undefined): string | null {
+  if (!f) return null;
+  const r = findReference(f.ref);
+  const at = [f.section, f.pages && pageLabel(f.pages)].filter(Boolean).join(', ');
+  const where = at ? `${r.label}, ${at}` : r.label;
+  switch (f.relation) {
+    case 'follows':
+      return `The QUBO follows ${where}.`;
+    case 'agrees':
+      return `The QUBO agrees term for term with ${where}.`;
+    case 'differs':
+      return `The QUBO is not the one in ${where}; another formulation is used.`;
+    case 'unchecked':
+      return `The QUBO was not compared with ${where}, whose formulation could not be read.`;
+  }
+}
+
+/**
+ * How a program refers to the case's own paper: "the paper" while that is the
+ * only paper the program names, its label once a second one appears.
+ */
+function ownPaper(qcase: CatalogCase): string {
+  return qcase.formulation ? findReference(qcase.ref).label : 'the paper';
 }
 
 /**
@@ -65,17 +101,28 @@ function pageLabel(pages: [number, number]): string {
  *
  * A mentioned case has no published answer, so its expectation is computed by
  * searching the original constrained model — and labelled as exactly that, so
- * the program never attributes to the paper a number the paper does not print.
+ * the program never attributes to a paper a number that paper does not print.
  */
 function contextFor(qcase: CatalogCase, model: QuboModel): EmitContext {
   const pages = pageLabel(qcase.pages);
   const penalty = qcase.penalty ? model.P : null;
+  const formulation = formulationLine(qcase.formulation);
 
   if (qcase.source === 'mentioned') {
+    const cited = qcase.mention === 'cited';
+    const via = cited && qcase.citedWorks?.length
+      ? `It is cited there through the work of ${qcase.citedWorks.map((id) => findReference(id).label).join('; ')}.`
+      : null;
     return {
-      title: `QUBO Model Explorer — ${qcase.id} (${qcase.mention === 'cited' ? 'cited' : 'named'} in ${qcase.section}, ${pages})`,
-      credit: `Problem ${qcase.mention === 'cited' ? 'cited' : 'named'} in ${CREDIT}
-The paper works no example of it; this instance is not from the paper.`,
+      title: `QUBO Model Explorer — ${qcase.id} (${cited ? 'cited' : 'named'} in ${qcase.section}, ${pages})`,
+      credit: [
+        `Problem ${cited ? 'cited' : 'named'} in ${creditFor(qcase.ref)}`,
+        'No example of it is worked there; this instance is chosen here.',
+        via,
+        formulation,
+      ]
+        .filter(Boolean)
+        .join('\n'),
       penalty,
       expectation: qcase.custom
         ? { kind: 'none', note: 'Custom input: there is no reference answer to compare against.' }
@@ -85,17 +132,17 @@ The paper works no example of it; this instance is not from the paper.`,
 
   return {
     title: `QUBO Model Explorer — ${qcase.section} ${qcase.id} (${pages})`,
-    credit: CREDIT,
+    credit: [creditFor(qcase.ref), formulation].filter(Boolean).join('\n'),
     penalty,
     expectation: qcase.custom
       ? {
           kind: 'none',
-          note: `Custom input: this model no longer matches ${qcase.section} of the paper,
+          note: `Custom input: this model no longer matches ${qcase.section} of ${ownPaper(qcase)},
 so there is no published answer to compare against.`,
         }
       : {
           kind: 'answer',
-          label: `per the paper (${qcase.section})`,
+          label: `per ${ownPaper(qcase)} (${qcase.section})`,
           x: qcase.paperSolution.x,
           yQubo: qcase.paperSolution.yQubo,
           yOriginal: qcase.paperSolution.yOriginal,
@@ -114,7 +161,7 @@ function searchedExpectation(qcase: CatalogCase, model: QuboModel): Expectation 
   }
   return {
     kind: 'answer',
-    label: 'by exhaustive search of the original constrained model (not from the paper)',
+    label: 'by exhaustive search of the original constrained model (not from any paper)',
     x: ref.argmins[0],
     yQubo: ref.best - model.constant,
     yOriginal: ref.best,
@@ -295,8 +342,14 @@ export function emitTier2(qcase: CatalogCase, model: QuboModel, samplerId: Sampl
   return emitTier2For(contextFor(qcase, model), qcase.model, model, samplerId, {
     modelComment:
       qcase.source === 'worked'
-        ? '# ── the original constrained model, exactly as the paper states it ──'
-        : '# ── the original constrained model (instance chosen here; the paper gives none) ──',
+        ? `# ── the original constrained model, exactly as ${ownPaper(qcase)} states it ──`
+        : '# ── the original constrained model (instance chosen here, not worked in any paper) ──',
+    // "The tutorial" is Glover et al.; a case traced to another paper says whose recipe derives Q.
+    derivedNote:
+      qcase.ref === 'glover2019'
+        ? undefined
+        : `Q is DERIVED here rather than pasted in, so the same code handles any
+model of this shape, using the general recipe of Glover et al. (2019).`,
   });
 }
 
@@ -306,14 +359,15 @@ export function emitTier2For(
   constrained: ConstrainedModel,
   model: QuboModel,
   samplerId: SamplerId,
-  options: { modelComment?: string } = {},
+  options: { modelComment?: string; derivedNote?: string } = {},
 ): string {
   const s = findSampler(samplerId);
   if (s.family === 'amplify') return emitAmplifyNativeFor(ctx, constrained, model, options);
   return [
     header(
       ctx,
-      'Q is DERIVED here rather than pasted in, so the same code handles any\nmodel of this shape — which is what the tutorial is really teaching.',
+      options.derivedNote ??
+        'Q is DERIVED here rather than pasted in, so the same code handles any\nmodel of this shape — which is what the tutorial is really teaching.',
     ),
     s.imports.join('\n'),
     ...solverDefinition(s),

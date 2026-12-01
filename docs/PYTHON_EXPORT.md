@@ -1,7 +1,9 @@
 # Python 匯出
 
 把案例的 QUBO 匯出成可在本機 / Jupyter / Google Colab 執行的 Python。分兩層交付，
-對應論文自己的兩個抽象層級。
+對應 Glover 等（2019）教學時的兩個抽象層級。
+
+每支程式的開頭都寫明案例出自哪篇論文（案例的 `ref`，書目取自 `src/references.ts`）；QUBO 寫法照著或對照過另一篇論文時（`formulation`），也寫出那一篇。程式裡只有在只提到一篇論文時才會說「the paper」，所以不會指錯。Glover 等的 11 個算例，產出的程式與 v0.13.0 逐字相同。
 
 ## 1. 第一層「這一題」
 
@@ -32,7 +34,7 @@ bqm = dimod.BinaryQuadraticModel.from_qubo(qubo)
 ## 2. 第二層「建模函式版」
 
 `emitTier2()`。附上 `build_qubo()`，把原始約束模型當資料丟進去，在 Python 裡自己
-推出 Q。這才是論文真正在教的東西：換一個模型，同一支函式照樣能用。
+推出 Q。這才是 Glover 等真正在教的東西：換一個模型，同一支函式照樣能用。
 
 ```python
 MODEL = {
@@ -73,7 +75,7 @@ npm run verify:python
 同樣的模型集合，斷言三方一致：
 
 ```
-Python build_qubo()  ==  TypeScript derive()  ==  論文印出的 Q
+Python build_qubo()  ==  TypeScript derive()  ==  案例自己的論文印出的 Q
 ```
 
 模型的序列化走 `src/python/serialize.ts` 的 `toPythonModel()`，**與產碼器共用**，
@@ -96,7 +98,7 @@ npm run verify:emit
 **每一個不需要 token 的 sampler 都會被實際執行**，而不是只跑 `ExactSolver`。理由是
 它們各自產生**不同的程式**：不同的 import、不同的建構式，而 `mock` 那一支還是一個
 包住另一個 sampler 的 composite。產碼器的錯誤正好會藏在這些差異裡。
-三十一個案例（十一個論文算例＋二十個延伸案例）× 十種 tier／sampler 組合，共 310 支程式。
+三十一個案例（十一個 Glover 等的算例＋二十個延伸案例；其他論文的算例目前為零）× 十種 tier／sampler 組合，共 310 支程式。
 
 富士通的兩個選項性質不同，驗證方式也不同：
 
@@ -126,7 +128,7 @@ npm run check:amplify      # 若 amplify 不在 PATH 上的 python，設 PYTHON=
 
 最近一次結果（2026-10-06）：**Amplify 1.7.3，62／62 通過**。附帶確認：`FujitsuDA4Client` 預設就開啟
 `set_penalty_binary_polynomial` 與 `set_inequalities`；產出的程式仍明寫出來，讀者才看得到提交的是什麼。
-延伸案例沒有論文答案，比對的是 `solveConstrained()` 窮舉原始約束模型得到的最佳值，
+算例比對的是案例自己的論文印出的答案。延伸案例沒有論文答案，比對的是 `solveConstrained()` 窮舉原始約束模型得到的最佳值，
 產出的程式在預期答案的註解裡也是這樣標示來源。
 
 這一道檢查的是**只存在於產碼器裡**的邏輯：上三角轉換、最大化符號翻轉、加性常數還原、
@@ -134,7 +136,7 @@ npm run check:amplify      # 若 amplify 不在 PATH 上的 python，設 PYTHON=
 
 > **綠燈代表什麼、不代表什麼。**樁裡每一個 sampler 都是同一個窮舉求解器換個名字，
 > 這是刻意的。它證明的是**程式**：import 解得開、建構式形狀正確、`sample()` 收得下
-> 那些關鍵字、符號與常數與索引都對。它**不**證明模擬退火會找到論文的答案：
+> 那些關鍵字、符號與常數與索引都對。它**不**證明模擬退火會找到參照答案：
 > 那是關於 sampler 的宣稱，只有跑真的才算數。
 
 ## Sampler 目錄
@@ -153,7 +155,7 @@ npm run check:amplify      # 若 amplify 不在 PATH 上的 python，設 PYTHON=
 | `amplify-da4`：`FujitsuDA4Client`（Fixstars Amplify） | `amplify` | ✓（富士通） | 第四代 DA，最多 10 萬變數 |
 
 參考案例集最大 15 變數，都在 `ExactSolver` 射程內，所以無需 token 的四個選項
-產出的程式碼是**真的能跑並得到論文答案**的，不是示意用的。
+產出的程式碼是**真的能跑並得到參照答案**（論文印的答案，或約束窮舉的最佳值）的，不是示意用的。
 
 **`mock` 是其中最有意思的一個。**`MockDWaveSampler` 提供的是真實的求解器拓樸，
 所以 `EmbeddingComposite` 會做**真正的 minor-embedding**，chains 是真的 chains，

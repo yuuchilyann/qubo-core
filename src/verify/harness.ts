@@ -1,8 +1,10 @@
 /**
  * Reconciliation harness — the project's truth source.
  *
- * For every case it asserts that the GENERAL derivation engine reproduces what
- * the paper printed:
+ * "The paper" below is always a case's own source, the one its `ref` names.
+ * For every worked case — Glover et al.'s eleven and any in
+ * `OTHER_WORKED_CASES` — it asserts that the GENERAL derivation engine
+ * reproduces what that paper printed:
  *
  *   1. `derive(case).Q` equals `case.paperQ` cell for cell
  *   2. the additive constant equals `case.paperConstant`
@@ -14,7 +16,7 @@
  *      paper's original objective value
  *
  * A match proves the recipe, not the transcription: the same `derive()` runs for
- * all eleven cases, so it cannot be right for eleven different reasons.
+ * every worked case, so it cannot be right for that many different reasons.
  *
  * A mentioned case (`ExtendedCase`) has no published Q, so checks 1–6 have
  * nothing to compare against. It is held to check 7 instead, strengthened: the
@@ -23,13 +25,14 @@
  * `verifyExtended`.
  */
 
-import { CATALOG } from '../cases';
+import { ALL_CASES, CATALOG, EXTENDED_CASES, OTHER_WORKED_CASES } from '../cases';
 import { solveConstrained } from '../constrained';
 import { derive, checkFeasibility } from '../derive';
 import { diffMatrices, evaluate } from '../qubo';
 import { bruteForce } from '../samplers/bruteForce';
+import { REFERENCES } from '../references';
 import { tabuSearch } from '../samplers/tabu';
-import type { CatalogCase, ExtendedCase, QuboCase } from '../types';
+import type { CatalogCase, ExtendedCase, QuboCase, RefId } from '../types';
 
 export type CheckResult = {
   name: string;
@@ -39,9 +42,11 @@ export type CheckResult = {
 
 export type CaseReport = {
   id: string;
+  /** The paper `section` points into, and that a worked case is diffed against. */
+  ref: RefId;
   section: string;
   source: CatalogCase['source'];
-  /** For an extended case: listed in §1, or only cited in §6. */
+  /** For an extended case: listed by its paper, or only cited through other work. */
   mention?: 'listed' | 'cited';
   n: number;
   checks: CheckResult[];
@@ -128,6 +133,7 @@ export function verifyCase(qcase: QuboCase): CaseReport {
 
   return {
     id: qcase.id,
+    ref: qcase.ref,
     section: qcase.section,
     source: qcase.source,
     n: model.n,
@@ -137,7 +143,7 @@ export function verifyCase(qcase: QuboCase): CaseReport {
 }
 
 /**
- * Verification for a case the paper names but never works.
+ * Verification for a case its paper names but never works.
  *
  * The reference is `solveConstrained`, which enumerates the original model with
  * no penalties and no slack, so agreement is not `derive()` agreeing with itself.
@@ -213,6 +219,7 @@ export function verifyExtended(qcase: ExtendedCase): CaseReport {
 
   return {
     id: qcase.id,
+    ref: qcase.ref,
     section: qcase.section,
     source: qcase.source,
     mention: qcase.mention ?? 'listed',
@@ -220,6 +227,77 @@ export function verifyExtended(qcase: ExtendedCase): CaseReport {
     checks,
     ok: checks.every((c) => c.ok),
   };
+}
+
+/**
+ * Checks on the catalogue as a whole, before any case is solved: every paper a
+ * case names is in `REFERENCES`, the lists keep their contracts, and the
+ * reference table itself is well formed.
+ */
+export function verifyCatalogue(): CheckResult[] {
+  const checks: CheckResult[] = [];
+  const known = new Set<string>(REFERENCES.map((r) => r.id));
+
+  const ids = REFERENCES.map((r) => r.id);
+  const labels = REFERENCES.map((r) => r.label);
+  const dupIds = ids.filter((id, i) => ids.indexOf(id) !== i);
+  const dupLabels = labels.filter((l, i) => labels.indexOf(l) !== i);
+  checks.push({
+    name: 'reference ids and labels are unique',
+    ok: dupIds.length === 0 && dupLabels.length === 0,
+    detail: `${REFERENCES.length} references${dupIds.length + dupLabels.length ? `; duplicates: ${[...dupIds, ...dupLabels].join(', ')}` : ''}`,
+  });
+
+  const caseIds = CATALOG.map((c) => c.id);
+  const dupCases = caseIds.filter((id, i) => caseIds.indexOf(id) !== i);
+  checks.push({
+    name: 'case ids are unique across the catalogue',
+    ok: dupCases.length === 0,
+    detail: dupCases.length ? `duplicates: ${dupCases.join(', ')}` : `${CATALOG.length} cases`,
+  });
+
+  const dangling = CATALOG.flatMap((c) =>
+    [c.ref, c.formulation?.ref, ...(c.citedWorks ?? [])]
+      .filter((r): r is RefId => r !== undefined && !known.has(r))
+      .map((r) => `${c.id} → ${r}`),
+  );
+  checks.push({
+    name: 'every paper a case names is in REFERENCES',
+    ok: dangling.length === 0,
+    detail: dangling.length ? dangling.join('; ') : 'ref, formulation.ref and citedWorks all resolve',
+  });
+
+  const selfFormulation = CATALOG.filter((c) => c.formulation?.ref === c.ref).map((c) => c.id);
+  checks.push({
+    name: "no case records its own paper as a separate formulation source",
+    ok: selfFormulation.length === 0,
+    detail: selfFormulation.length ? selfFormulation.join(', ') : 'formulation always names another paper',
+  });
+
+  const notGlover = ALL_CASES.filter((c) => c.ref !== 'glover2019').map((c) => c.id);
+  checks.push({
+    name: "ALL_CASES is Glover et al.'s eleven worked examples",
+    ok: ALL_CASES.length === 11 && notGlover.length === 0 && ALL_CASES.every((c) => c.source === 'worked'),
+    detail: `${ALL_CASES.length} cases${notGlover.length ? `; not glover2019: ${notGlover.join(', ')}` : ''}`,
+  });
+
+  const gloverElsewhere = OTHER_WORKED_CASES.filter((c) => c.ref === 'glover2019').map((c) => c.id);
+  checks.push({
+    name: 'OTHER_WORKED_CASES holds only worked examples from other papers',
+    ok: gloverElsewhere.length === 0 && OTHER_WORKED_CASES.every((c) => c.source === 'worked'),
+    detail: gloverElsewhere.length
+      ? `glover2019 cases belong in ALL_CASES: ${gloverElsewhere.join(', ')}`
+      : `${OTHER_WORKED_CASES.length} case(s)`,
+  });
+
+  const workedAsExtended = EXTENDED_CASES.filter((c) => c.source !== 'mentioned').map((c) => c.id);
+  checks.push({
+    name: 'EXTENDED_CASES holds only mentioned cases',
+    ok: workedAsExtended.length === 0,
+    detail: workedAsExtended.length ? workedAsExtended.join(', ') : `${EXTENDED_CASES.length} case(s)`,
+  });
+
+  return checks;
 }
 
 export function verifyAll(): CaseReport[] {
@@ -239,7 +317,7 @@ export function verifyTabuAgreement(): CheckResult[] {
       .energy;
     const match = exact === heur;
     return {
-      name: `${qcase.source === 'worked' ? qcase.section : qcase.id} tabu reaches optimum`,
+      name: `${qcase.id} tabu reaches optimum`,
       ok: match,
       detail: `exact=${exact} tabu=${heur}`,
     };

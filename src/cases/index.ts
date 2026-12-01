@@ -1,4 +1,9 @@
-/** The case catalogue, ordered the way the paper builds its argument. */
+/**
+ * The case catalogue: Glover, Kochenberger & Du (2019)'s worked examples in the
+ * order that paper builds its argument, then worked examples from other papers,
+ * then the problems a paper only names. Each case's `ref` says which paper it
+ * comes from; see `references.ts`.
+ */
 
 import type { CaseGroup, CatalogCase, ExtendedCase, QuboCase } from '../types';
 import {
@@ -63,7 +68,8 @@ export {
 export { helloWorld };
 
 /**
- * The paper's eleven worked examples — every element carries a `paperQ`.
+ * The eleven worked examples of Glover, Kochenberger & Du (2019) — every
+ * element carries a `paperQ` and `ref: 'glover2019'`.
  *
  * `helloWorld` is listed here too so the verification harness covers all eleven
  * cases, but the app gives it its own onboarding tab rather than filing it under
@@ -86,7 +92,20 @@ export const ALL_CASES: QuboCase[] = [
   quadraticKnapsack,
 ];
 
-/** Problems the paper names without working them; see `cases/extended.ts`. */
+/**
+ * Worked examples from papers OTHER than Glover et al. (2019): the paper prints
+ * the instance, its Q and the answer, so the case carries a `paperQ` and is
+ * diffed exactly like `ALL_CASES` (`verifyCase`). Empty for now.
+ *
+ * Kept out of `ALL_CASES`, whose contract is "Glover's eleven", so a consumer
+ * that walks that list is not handed a case from a paper it does not expect.
+ */
+export const OTHER_WORKED_CASES: QuboCase[] = [];
+
+/** Every worked example, from any paper: everything with a `paperQ`. */
+export const WORKED_CASES: QuboCase[] = [...ALL_CASES, ...OTHER_WORKED_CASES];
+
+/** Problems a paper names without working them; see `cases/extended.ts`. */
 export const EXTENDED_CASES: ExtendedCase[] = [
   maxIndependentSet,
   maxClique,
@@ -110,8 +129,8 @@ export const EXTENDED_CASES: ExtendedCase[] = [
   trafficFlow,
 ];
 
-/** Everything the site can show: the worked examples, then the extensions. */
-export const CATALOG: CatalogCase[] = [...ALL_CASES, ...EXTENDED_CASES];
+/** Everything the site can show: the worked examples (Glover's, then other papers'), then the extensions. */
+export const CATALOG: CatalogCase[] = [...WORKED_CASES, ...EXTENDED_CASES];
 
 /** Cases shown under the three group tabs (everything except the Hello World). */
 export const GROUPED_CASES: CatalogCase[] = CATALOG.filter((c) => c.id !== 'hello-world');
@@ -129,7 +148,7 @@ export function findCase(id: string): CatalogCase | undefined {
 /**
  * Linear walk order for the presenter's prev/next controls: each group's
  * intro page, then its cases, so a straight run through the site follows the
- * same arc as reading the paper front to back.
+ * same arc as reading Glover et al. (2019) front to back.
  */
 export const WALK_ORDER: string[] = [
   'overview',

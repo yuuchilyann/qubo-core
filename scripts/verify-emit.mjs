@@ -1,5 +1,6 @@
 /**
- * Executes the emitted Python and checks it prints the paper's answer.
+ * Executes the emitted Python and checks it prints the answer of the case's
+ * own paper (its `ref`).
  *
  * For a case the paper only names, "the answer" is the optimum of the original
  * constrained model found by `solveConstrained` — the same reference the
@@ -420,4 +421,4 @@ if (failed) {
   console.log(`\n${RED}${BOLD}${failed} emitted program(s) did not reproduce the reference answer.${RESET}\n`);
   process.exit(1);
 }
-console.log(`\n${GREEN}${BOLD}Every emitted program reproduces its reference: the paper's answer, or the constrained search where the paper prints none.${RESET}\n`);
+console.log(`\n${GREEN}${BOLD}Every emitted program reproduces its reference: its paper's answer, or the constrained search where no paper prints one.${RESET}\n`);
