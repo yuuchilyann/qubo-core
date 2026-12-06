@@ -6,7 +6,8 @@
  * locally with no account, no API key and no QPU charge — so the exported code
  * is something a reader can actually paste into Colab and run, not an
  * aspirational snippet. Only `qpu` and `hybrid` reach D-Wave hardware, and only
- * `amplify-da4` reaches Fujitsu's.
+ * `amplify-da4` reaches Fujitsu's. `abs3` runs QUBO++'s ABS3 on the reader's
+ * own GPU or CPU, keyless, but on Linux only.
  *
  * The entries in between are the interesting ones for a reader who has no Leap
  * account. `sa` and `tabu` are D-Wave's own production solvers running
@@ -15,7 +16,16 @@
  * supports "solved on a quantum annealer".
  */
 
-export type SamplerId = 'exact' | 'tabu' | 'sa' | 'mock' | 'da' | 'qpu' | 'hybrid' | 'amplify-da4';
+export type SamplerId =
+  | 'exact'
+  | 'tabu'
+  | 'sa'
+  | 'mock'
+  | 'da'
+  | 'abs3'
+  | 'qpu'
+  | 'hybrid'
+  | 'amplify-da4';
 
 /**
  * Dictionary keys for each sampler's practical ceiling.
@@ -32,6 +42,7 @@ export type SamplerLimitKey =
   | 'sampler.limit.sa'
   | 'sampler.limit.mock'
   | 'sampler.limit.da'
+  | 'sampler.limit.abs3'
   | 'sampler.limit.qpu'
   | 'sampler.limit.hybrid'
   | 'sampler.limit.amplifyDa4';
@@ -44,9 +55,10 @@ export type SamplerSpec = {
   /**
    * What the program is built on. `dimod` programs hand a BQM to a sampler
    * object; `standalone` carries its own solver and needs no package; `amplify`
-   * builds a Fixstars Amplify model and calls a Fujitsu client.
+   * builds a Fixstars Amplify model and calls a Fujitsu client; `qbpp` builds a
+   * QUBO++ expression and calls one of its solvers.
    */
-  family: 'dimod' | 'standalone' | 'amplify';
+  family: 'dimod' | 'standalone' | 'amplify' | 'qbpp';
   /** pip/uv package names required. */
   packages: string[];
   /** Import lines for this sampler. */
@@ -59,6 +71,12 @@ export type SamplerSpec = {
   limitKey: SamplerLimitKey;
   /** Credential setup shell step, when it is not D-Wave's. */
   tokenSetup?: string;
+  /**
+   * The operating systems the package runs on, when that is not every one.
+   * Omitted ⇒ any platform Python runs on. `'linux'` ⇒ Linux only (on
+   * Windows, through WSL2; Google Colab is Linux too).
+   */
+  platform?: 'linux';
 };
 
 export const SAMPLERS: SamplerSpec[] = [
@@ -138,6 +156,31 @@ export const SAMPLERS: SamplerSpec[] = [
     construct: '',
     sampleArgs: 'runs=16, sweeps=200, seed=1',
     limitKey: 'sampler.limit.da',
+  },
+  {
+    /**
+     * ABS3, the GPU+CPU solver of QUBO++ (Nakano laboratory, Hiroshima
+     * University), through its Python binding `pyqbpp`. It solves on the
+     * reader's own machine — the GPU when there is one, the CPU otherwise —
+     * and needs no key: without one QUBO++ runs unlicensed, capped at 100
+     * variables, which every catalogued case is well inside. Measured with
+     * pyqbpp 2026.11.20: run without a key, it opens no network connection
+     * (only activating a key with `qbpp-license` talks to a server).
+     *
+     * `pyqbpp` ships native libraries for Linux only. `verify:emit` runs the
+     * program against a stub whose `search()` accepts only the parameter names
+     * of pyqbpp 2026.11.20; `npm run check:qbpp` runs the real ABS3.
+     */
+    id: 'abs3',
+    family: 'qbpp',
+    label: 'QUBO++ ABS3Solver (pyqbpp)',
+    needsToken: false,
+    packages: ['pyqbpp'],
+    imports: ['import pyqbpp as qbpp'],
+    construct: 'qbpp.ABS3Solver(f)',
+    sampleArgs: 'time_limit=1.0',
+    limitKey: 'sampler.limit.abs3',
+    platform: 'linux',
   },
   {
     id: 'qpu',

@@ -239,6 +239,42 @@ y_original = y_qubo + OFFSET
 
 ${PRINT_RESULT}`;
   }
+  if (s.family === 'qbpp') {
+    return `# QUBO++ (Nakano laboratory, Hiroshima University; https://qubo-plus.github.io/),
+# through pyqbpp, tested with pyqbpp 2026.11.20. Linux only: on Windows, run this
+# in WSL2. Without a licence key QUBO++ runs unlicensed, up to 100 variables, and
+# needs no network; \`qbpp-license\` shows the status and manages keys.
+if N > qbpp.max_var_count():
+    raise SystemExit(f"{N} variables exceed this QUBO++ licence's limit of "
+                     f"{qbpp.max_var_count()}; run qbpp-license to see its status.")
+
+# QUBO++ MINIMISES, so a maximisation is submitted negated. Its default build
+# takes integer coefficients only, and every coefficient here is one.
+s = 1 if SENSE == "min" else -1
+if any(c != int(c) for c in Q.values()):
+    raise SystemExit("QUBO++'s default build needs integer coefficients; scale Q first.")
+q = qbpp.var("q", shape=N)
+f = qbpp.simplify_as_binary(
+    sum(int(s * c) * (q[i] if i == j else q[i] * q[j]) for (i, j), c in Q.items())
+)
+
+# ABS3 is a heuristic: it returns the best assignment found within time_limit,
+# not a proof of optimality. It uses the GPU when it finds one and the CPU
+# otherwise; ${s.construct.replace('(f)', '(f, 0)')} forces the CPU. target_energy=<value> would
+# stop the search as soon as that energy is reached; it is left out on purpose,
+# because handing the solver the expected answer would prove nothing.
+solver = ${s.construct}
+sol = solver.search(${s.sampleArgs})
+
+# A variable whose every coefficient is zero drops out of f and so is not in the
+# solution; any value is then optimal, so it is read as 0.
+x = [int(sol(q[i])) if sol.has(q[i]) else 0 for i in range(N)]
+y_qubo = sum(c for (i, j), c in Q.items() if x[i] and x[j])
+y_original = y_qubo + OFFSET
+
+print("ABS3 ran on", sol.info.get("mode"))  # "GPU" or "CPU"
+${PRINT_RESULT}`;
+  }
   return `# dimod always MINIMISES, so a maximisation is submitted negated and the
 # reported energy is flipped back.
 qubo = Q if SENSE == "min" else {k: -v for k, v in Q.items()}
@@ -517,6 +553,11 @@ export function emitAmplifyNativeFor(
   ].join('\n');
 }
 
+/** Heads the install cell of a sampler whose package runs on Linux only. */
+const LINUX_ONLY_NOTE = `# pyqbpp runs on Linux only (x86_64 or arm64, glibc 2.28 or later): Google Colab
+# is Linux; on Windows, run the notebook inside WSL2. The first import downloads
+# QUBO++'s native libraries (about 560 MB) into ~/.cache/pyqbpp.`;
+
 /** Notebook form: install, then the script, split so cells can be re-run. */
 export function buildNotebook(
   qcase: CatalogCase,
@@ -530,7 +571,10 @@ export function buildNotebook(
   const cells: NotebookCell[] = [];
   const pkgs = [...new Set(installPackages)];
   // Colab needs the `!` prefix; the shell block above the script does not.
-  if (pkgs.length) cells.push({ source: `!pip install ${pkgs.join(' ')}` });
+  if (pkgs.length) {
+    const install = `!pip install ${pkgs.join(' ')}`;
+    cells.push({ source: s.platform === 'linux' ? `${LINUX_ONLY_NOTE}\n${install}` : install });
+  }
 
   if (s.needsToken) {
     cells.push({

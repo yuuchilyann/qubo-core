@@ -27,6 +27,11 @@
  * proves the program — the constraint translation, the signs, the indexing —
  * and nothing about Fujitsu's service.
  *
+ * `abs3` calls QUBO++'s ABS3 through pyqbpp, which ships native libraries for
+ * Linux only, so it too runs against a stub here: integer-coefficient
+ * expressions and an exhaustive `search()` that accepts only the parameter
+ * names pyqbpp 2026.11.20 accepts. `npm run check:qbpp` runs the real ABS3.
+ *
  * **What a green line does and does not mean.** Every stubbed sampler is the
  * same brute-force solver under a different name, so this proves the program:
  * the imports resolve, the construction expression is well formed, the keyword
@@ -72,6 +77,8 @@ const TIER_SAMPLERS = [
   [2, 'da'],
   [1, 'amplify-da4'],
   [2, 'amplify-da4'],
+  [1, 'abs3'],
+  [2, 'abs3'],
 ];
 
 /** A stand-in for Ocean's dimod, sufficient for the code we emit. */
@@ -305,6 +312,112 @@ _amp.equal_to = equal_to
 _amp.less_equal = less_equal
 _amp.greater_equal = greater_equal
 sys.modules["amplify"] = _amp
+
+# ── pyqbpp ────────────────────────────────────────────────────────────────────
+# A stand-in for QUBO++'s Python binding, enough for the programs emitted for
+# ABS3: binary variables, integer-coefficient expressions (a float coefficient
+# is a TypeError, as in pyqbpp's default build), simplify_as_binary, and an
+# ABS3Solver whose search() enumerates every assignment. search() accepts only
+# the parameter names of pyqbpp 2026.11.20's _ABS3_PARAMS, so a misspelt one
+# fails here exactly as it does in the real library. A variable absent from the
+# expression is absent from the solution, as in pyqbpp.
+_ABS3_PARAMS = frozenset({
+    "iba_warm", "gpu", "best_energy_sols", "seed", "iba_dt", "base_time", "max_phases",
+    "topk_sols", "auto_swap", "cpu_enable", "swap_families", "target_energy",
+    "pool_dedup_div", "thread_count", "enable_default_callback", "iba_threads",
+    "luby_base", "adaptive_portfolio", "solpool_per_device", "interval_zero",
+    "block_count", "verbose", "top_sols_capacity", "iba_hubo", "time_limit",
+    "iba_c0_scale", "enable_bound", "solpool_capacity", "cpu_thread_count",
+    "iba_steps", "strategy", "gpu_engine", "block_engine", "cpu_seed_popcount",
+    "pool_dedup", "sa_threads", "phase_duration", "iba_warm_eps", "gpu_sa", "iz_width",
+})
+
+class _QExpr:
+    def __init__(self, terms=None):
+        self.t = dict(terms or {})
+    @staticmethod
+    def of(v):
+        if isinstance(v, _QExpr):
+            return v
+        if isinstance(v, bool) or not isinstance(v, int):
+            raise TypeError("unsupported operand type(s): %s and pyqbpp Expr" % type(v).__name__)
+        return _QExpr({frozenset(): v})
+    def __add__(self, o):
+        o = _QExpr.of(o)
+        t = dict(self.t)
+        for k, c in o.t.items():
+            t[k] = t.get(k, 0) + c
+        return _QExpr(t)
+    __radd__ = __add__
+    def __neg__(self):
+        return _QExpr({k: -c for k, c in self.t.items()})
+    def __sub__(self, o):
+        return self + (-_QExpr.of(o))
+    def __rsub__(self, o):
+        return _QExpr.of(o) + (-self)
+    def __mul__(self, o):
+        o = _QExpr.of(o)
+        t = {}
+        for a, ca in self.t.items():
+            for b, cb in o.t.items():
+                k = a | b
+                t[k] = t.get(k, 0) + ca * cb
+        return _QExpr(t)
+    __rmul__ = __mul__
+
+class _QVar(_QExpr):
+    def __init__(self, index):
+        _QExpr.__init__(self, {frozenset([index]): 1})
+        self.index = index
+
+class _QSol:
+    def __init__(self, values, energy):
+        self._values, self.energy = values, energy
+        self.info = {"mode": "CPU"}
+    def has(self, v):
+        return v.index in self._values
+    def get(self, v):
+        if not self.has(v):
+            raise RuntimeError("Sol: variable is not in the model of this solution")
+        return self._values[v.index]
+    __call__ = get
+
+_qbpp_next = [0]
+def _qbpp_var(name=None, *dims, shape=None):
+    assert isinstance(name, str) and not dims and isinstance(shape, int), "var(name, shape=N)"
+    start = _qbpp_next[0]
+    _qbpp_next[0] += shape
+    return [_QVar(start + i) for i in range(shape)]
+
+def _qbpp_simplify_as_binary(e, all_positive=False):
+    assert isinstance(e, _QExpr), "simplify_as_binary expects an Expr"
+    return _QExpr({k: c for k, c in e.t.items() if c != 0})
+
+class _ABS3Solver:
+    def __init__(self, expr, gpu=-1):
+        assert isinstance(expr, _QExpr), "ABS3Solver expects an Expr"
+        assert isinstance(gpu, int), "gpu must be an int"
+        self.expr = expr
+    def search(self, params=None, **kw):
+        for k in list(params or {}) + list(kw):
+            if k not in _ABS3_PARAMS:
+                raise RuntimeError("ABS3Solver: unknown parameter '%s'" % k)
+        vs = sorted({i for k in self.expr.t for i in k})
+        assert vs, "ABS3Solver: expression has no variables"
+        best, best_e = None, None
+        for bits in itertools.product((0, 1), repeat=len(vs)):
+            val = dict(zip(vs, bits))
+            e = sum(c for k, c in self.expr.t.items() if all(val[i] for i in k))
+            if best_e is None or e < best_e:
+                best, best_e = val, e
+        return _QSol(best, best_e)
+
+_qbpp = types.ModuleType("pyqbpp")
+_qbpp.var = _qbpp_var
+_qbpp.simplify_as_binary = _qbpp_simplify_as_binary
+_qbpp.ABS3Solver = _ABS3Solver
+_qbpp.max_var_count = lambda: 100
+sys.modules["pyqbpp"] = _qbpp
 
 # Capture what the emitted script prints instead of letting it hit stdout.
 _captured = []

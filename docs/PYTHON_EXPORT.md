@@ -98,9 +98,9 @@ npm run verify:emit
 **每一個不需要 token 的 sampler 都會被實際執行**，而不是只跑 `ExactSolver`。理由是
 它們各自產生**不同的程式**：不同的 import、不同的建構式，而 `mock` 那一支還是一個
 包住另一個 sampler 的 composite。產碼器的錯誤正好會藏在這些差異裡。
-三十五個案例（十一個 Glover 等的算例＋四個其他論文的算例＋二十個延伸案例）× 十種 tier／sampler 組合，共 350 支程式。
+三十五個案例（十一個 Glover 等的算例＋四個其他論文的算例＋二十個延伸案例）× 十二種 tier／sampler 組合，共 420 支程式。
 
-富士通的兩個選項性質不同，驗證方式也不同：
+富士通的兩個選項與 QUBO++ 的 ABS3 性質不同，驗證方式也不同：
 
 - **`da`（DA 演算法的純 Python 版）不用樁，真的執行。**程式自帶 `digital_annealer()`
   （`src/python/digitalAnnealer.ts`，照 Aramon 2019 的 Algorithm 2，與 `samplers/digitalAnnealer.ts`
@@ -113,6 +113,10 @@ npm run verify:emit
   `set_two_way_one_hot_groups`），拼錯就失敗。它證明程式本身（約束轉換、符號、索引），
   **不**證明富士通的服務會回傳這個答案。第 2 層是「原生約束」寫法（來自 `hardware/daConstraints`），
   沒有單一 Q，所以檢查的是原始目標值與每條約束是否成立。
+- **`abs3`（QUBO++ 的 ABS3，透過 `pyqbpp`）對樁執行。**`pyqbpp` 的原生函式庫只支援 Linux，所以 `verify:emit`
+  用替身：二元變數、整數係數的運算式（浮點係數會丟 `TypeError`，與 pyqbpp 預設版本相同）、`simplify_as_binary`、
+  窮舉的 `ABS3Solver.search()`。`search()` **只接受 pyqbpp 2026.11.20 的 `_ABS3_PARAMS` 裡的參數名**，拼錯就失敗
+  （真的 pyqbpp 也是丟 `RuntimeError: unknown parameter`）。真的 ABS3 由下面的 `check:qbpp` 執行。
 
 樁只能表達我們對 Amplify API 的理解，所以另有一道**選用**檢查補上這個缺口：
 
@@ -131,6 +135,39 @@ npm run check:amplify      # 若 amplify 不在 PATH 上的 python，設 PYTHON=
 `set_penalty_binary_polynomial` 與 `set_inequalities`；產出的程式仍明寫出來，讀者才看得到提交的是什麼。
 算例比對的是案例自己的論文印出的答案。延伸案例沒有論文答案，比對的是 `solveConstrained()` 窮舉原始約束模型得到的最佳值，
 產出的程式在預期答案的註解裡也是這樣標示來源。
+
+### 真的 ABS3：`check:qbpp`
+
+```powershell
+# pyqbpp 只支援 Linux。Windows 從 PowerShell 經 WSL 執行（Git Bash 會改寫環境變數裡的 /root/... 路徑）：
+$env:WSL_DISTRO = "<發行版名稱>"; $env:PYTHON = "<WSL 內裝了 pyqbpp 的 python>"
+npm run check:qbpp            # 裝置自動偵測（有 GPU 就用 GPU）
+npm run check:qbpp -- --cpu   # 把 ABS3Solver(f) 換成 ABS3Solver(f, 0)，強制只用 CPU
+```
+
+Linux 上直接 `PYTHON=<直譯器> npm run check:qbpp`。它把全部 70 支 `abs3` 程式（35 案例 × 2 層）寫進暫存目錄，
+**每支各開一個行程、原封不動地執行**（就像讀者自己執行），用真的 pyqbpp 與真的 ABS3 求解，每支都必須印出參照答案。
+ABS3 是啟發式，所以通過是「這些案例在產出的時間上限下」的實測，不是保證。它需要 Linux 上的 pyqbpp，因此不在 `verify:all` 裡。
+
+最近一次結果（2026-12-06）：**pyqbpp 2026.11.20（Python 3.12.16，WSL2 Ubuntu 20.04），70／70 通過；強制 CPU 也是 70／70。**
+
+| 項目 | 實測 |
+|---|---|
+| `qbpp-license` | `No license key.`，`Variable Limit: 100/100 (CPU/GPU)`（沒有設定任何金鑰） |
+| `max_var_count()` | 100 |
+| 裝置 | 自動偵測時 70 支全部 `GPU`（NVIDIA RTX 2080 Max-Q，compute capability 7.5）；`--cpu` 時 70 支全部 `CPU` |
+| 耗時（每支，含 import 與裝置初始化；`time_limit=1.0`） | GPU：2.0–3.0 秒（中位數 2.6），共 178 秒；CPU：1.6–2.2 秒（中位數 1.8），共 129 秒 |
+| 最大案例 | 16 個變數（`graph-isomorphism-c4`、`multiple-knapsack`、`clique-partitioning`） |
+
+附帶確認：
+
+- **不帶金鑰時不連網。**用 `strace -f -e trace=connect` 追蹤一次求解，只有本機的 `AF_UNIX` 連線，沒有任何網路連線；
+  在沒有網路的 namespace（`unshare -n`）裡照樣求解、`max_var_count()` 一樣是 100。只有用 `qbpp-license` 啟用金鑰時才會連授權伺服器。
+  這一版也**不會**自動啟用試用授權：試用版要先 `qbpp-license -s` 取得註冊碼，再到 QUBO++ 的入口網站註冊。
+- pyqbpp 預設版本只收**整數係數**（`2.0 * x` 是 `TypeError`）。第 2 層的 `build_qubo()` 可能給出 `20.0` 這種浮點數，
+  所以產出的程式先檢查每個係數都是整數，再轉成 `int`；不是整數就印出可讀的錯誤而不是默默截斷。
+- 係數全為零的變數會從運算式消失，不在解裡（`sol(q[i])` 會丟例外），產出的程式以 `sol.has()` 判斷並讀成 0。
+- `sol.info["mode"]` 會回報這次用的是 `GPU` 還是 `CPU`，產出的程式會印出來。
 
 這一道檢查的是**只存在於產碼器裡**的邏輯：上三角轉換、最大化符號翻轉、加性常數還原、
 變數索引對應。前兩道驗證都抓不到這些。
@@ -154,8 +191,9 @@ npm run check:amplify      # 若 amplify 不在 PATH 上的 python，設 PYTHON=
 | `LeapHybridSampler` | `dwave-ocean-sdk` | ✓ | 數萬變數 |
 | `da`：Digital Annealer algorithm（純 Python） | 無 | ✗ | 啟發式，適合數十個變數；不是富士通硬體 |
 | `amplify-da4`：`FujitsuDA4Client`（Fixstars Amplify） | `amplify` | ✓（富士通） | 第四代 DA，最多 10 萬變數 |
+| `abs3`：QUBO++ `ABS3Solver`（`pyqbpp`，廣島大學中野研究室） | `pyqbpp` | ✗ | GPU＋CPU 啟發式；**只支援 Linux**（Windows 用 WSL2）；不帶金鑰可解 100 變數以內 |
 
-參考案例集最大 15 變數，都在 `ExactSolver` 射程內，所以無需 token 的四個選項
+參考案例集最大 16 變數，都在 `ExactSolver` 射程內，所以無需 token 的四個選項
 產出的程式碼是**真的能跑並得到參照答案**（論文印的答案，或約束窮舉的最佳值）的，不是示意用的。
 
 **`mock` 是其中最有意思的一個。**`MockDWaveSampler` 提供的是真實的求解器拓樸，
@@ -179,6 +217,9 @@ shell，後者需要 `!` 前綴。
 
 `buildNotebook()` 產生 cell 陣列，`buildIpynb()` 序列化成可上傳的 `.ipynb`。
 第一個 cell 是安裝，需要 token 的 sampler 會多一個設定 `DWAVE_API_TOKEN` 的 cell。
+`SamplerSpec.platform` 為 `'linux'` 的 sampler（目前只有 `abs3`），安裝 cell 前面會註明只能在 Linux 執行
+（Colab 是 Linux；Windows 請在 WSL2 裡開 notebook），以及第一次 import 會下載約 560 MB 的原生函式庫。
+Colab 上安裝 pyqbpp 尚未實測。
 
 交付方式是**下載 `.ipynb` → Colab「檔案 → 上傳筆記本」**。零額外基礎建設、零漂移。
 
